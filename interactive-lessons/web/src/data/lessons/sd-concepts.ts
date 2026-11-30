@@ -196,7 +196,8 @@ export const sdConcepts: Lesson = {
         "- **Cache dùng chung giữa các instance**: Redis.",
         "- **Buffer pool**: của chính DB.",
         "Cách hay dùng nhất là **cache-aside**. Đọc: xem Redis trước; nếu miss (không có) thì query DB rồi nạp vào Redis kèm TTL (thời hạn sống của key). Ghi: cập nhật DB trước, rồi **xoá** key; lần đọc sau tự nạp lại giá trị mới.",
-        "Vì sao xoá key mà không ghi giá trị mới vào cache? Hai request cùng sửa giá một sản phẩm: A ghi DB giá 10, ngay sau đó B ghi DB giá 12. Nhưng B ghi cache trước A, nên cuối cùng cache giữ 10 trong khi DB là 12, và sai như vậy tới khi hết TTL. Xoá key thì lần đọc sau luôn nạp lại từ DB. Vẫn còn một khe hở nhỏ, nên luôn đặt TTL làm lưới an toàn.",
+        "Vì sao xoá key mà không ghi giá trị mới vào cache? Hai request cùng sửa giá một sản phẩm: A ghi DB giá 10, ngay sau đó B ghi DB giá 12. Nhưng B ghi cache trước A, nên cuối cùng cache giữ 10 trong khi DB là 12, và sai như vậy tới khi hết TTL. Xoá key thì không còn giá trị nào để sai, lần đọc sau nạp lại từ DB.",
+        "Nhưng xoá key không đóng hết khe hở. Một **lượt đọc đang chạy** vẫn có thể nạp lại giá cũ. Timeline: (1) A đọc cache miss, đọc giá **10** từ DB. (2) B sửa DB thành **12** rồi xoá key. (3) A mới ghi **10** vào cache. Từ giờ cache giữ 10 trong khi DB là 12 cho tới khi hết TTL. Vì vậy xoá key sau commit chỉ **giảm** nguy cơ giữ giá cũ, không loại bỏ. Luôn đặt TTL làm lưới an toàn; nếu cần chặt hơn thì kèm số phiên bản (chỉ ghi cache khi version không cũ hơn) hoặc xoá key lần nữa sau một khoảng ngắn.",
         "Hai cách ghi khác: **write-through** ghi cache và DB cùng lúc (nhất quán hơn, ghi chậm hơn); **write-behind** ghi cache trước, ghi DB sau (nhanh, nhưng app chết trước khi ghi DB là mất dữ liệu).",
       ],
       board: {
@@ -220,7 +221,7 @@ export const sdConcepts: Lesson = {
             diagram: {
               kind: "flow",
               steps: ["Cập nhật DB", "Xoá key trong Redis"],
-              ok: ["Xoá key", "Lần đọc sau nạp lại"],
+              ok: ["Xoá key", "Lần đọc sau nạp lại từ DB"],
               bad: ["Ghi giá trị vào cache", "Có thể sai tới hết TTL"],
             },
             notes: ["Hai request ghi song song có thể cập nhật cache theo thứ tự khác với DB. Xoá key thì không còn giá trị nào để sai."],
@@ -246,7 +247,7 @@ export const sdConcepts: Lesson = {
           "Để tiết kiệm RAM",
         ],
         answer: 1,
-        explain: "Thứ tự hai request ghi vào DB và thứ tự chúng ghi vào cache có thể khác nhau, nên cache giữ giá trị cũ tới hết TTL. Xoá key thì không còn giá trị nào để sai, lần đọc sau lấy đúng giá trị từ DB.",
+        explain: "Thứ tự hai request ghi vào DB và thứ tự chúng ghi vào cache có thể khác nhau, nên cache giữ giá trị cũ tới hết TTL. Xoá key thì không còn giá trị nào để sai, lần đọc sau nạp từ DB. Xoá key không loại bỏ hết rủi ro: một lượt đọc đang chạy (đọc giá 10 trước khi B sửa thành 12 và xoá key) vẫn có thể nạp lại 10 sau đó, nên cần TTL.",
       },
       parts: [
         {

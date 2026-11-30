@@ -504,7 +504,7 @@ class CheckoutService {
           "Xoá develop",
         ],
         answer: 1,
-        explain: "Merge cả develop mang B theo. Cherry-pick chọn đúng commit, revert gỡ phần thừa, flag tắt phần thừa. Chờ gom hết rồi lên là cách làm waterfall, không phải câu trả lời của một đội làm việc tốt.",
+        explain: "Merge cả develop mang B theo. Cherry-pick chọn đúng commit, revert gỡ phần thừa, flag tắt phần thừa. Đợi B xong rồi lên cùng thì A bị trễ vì B, trong khi cherry-pick, revert hoặc flag cho phép đưa A lên đúng hạn.",
       },
     },
     {
@@ -518,7 +518,7 @@ class CheckoutService {
         "Với **feature flag**, code của B có thể đã deploy từ lâu nhưng tắt. Đến ngày go-live chỉ cần bật flag, không phải đụng nhánh. Muốn rollback thì tắt flag trong vài giây, không cần build lại. Đổi lại phải trả giá: flag cũ phải được dọn (nợ kỹ thuật), và code có hai đường cần test cả hai.",
         "**CI/CD** làm cho trunk-based khả thi. CI build và chạy test mọi PR để main luôn xanh. CD tự động đưa bản build lên môi trường. Release nhỏ, thường xuyên thì mỗi lần ít rủi ro, dễ biết thay đổi nào gây lỗi, và rollback đơn giản.",
         "**Rollback** có ba hướng: tắt feature flag (nhanh nhất), deploy lại bản build trước (an toàn nếu không có thay đổi database không tương thích), hoặc `git revert` rồi deploy (khi lỗi nằm trong code). Thay đổi schema database cần thiết kế tương thích hai chiều, vì code cũ phải chạy được với schema mới khi rollback.",
-        "**Agile** ngắn gọn: thay vì làm hết yêu cầu rồi mới giao một lần (**waterfall**: phân tích, thiết kế, code, test, giao theo thứ tự, phát hiện sai ở cuối), đội giao **từng phần nhỏ chạy được** theo vòng ngắn và điều chỉnh theo phản hồi. Cách 'gom hết rồi mới lên' trong câu hỏi phỏng vấn chính là waterfall: mọi tính năng chờ nhau, rủi ro dồn vào một ngày go-live.",
+        "**Agile** ngắn gọn: thay vì làm hết yêu cầu rồi mới giao một lần (**waterfall**: phân tích, thiết kế, code, test, giao theo thứ tự, phát hiện sai ở cuối), đội giao **từng phần nhỏ chạy được** theo vòng ngắn và điều chỉnh theo phản hồi. Lưu ý: **lịch release không quyết định đội có Agile hay không**. Một đội có thể demo phần chạy được mỗi hai tuần, đổi backlog theo phản hồi, nhưng chỉ phát hành production mỗi tháng sau khi được duyệt (vì quy định hoặc kiểm toán); đội đó vẫn Agile. Dấu hiệu waterfall là cách làm: không có phần dùng được cho tới cuối, mọi tính năng chờ nhau, phản hồi chỉ đến sau ngày go-live. Đánh giá qua vòng phản hồi, khả năng đổi backlog, và increment dùng được, không chỉ qua tần suất lên production.",
         "Scrum, khung Agile phổ biến, có các thành phần:",
         "- **Product backlog**: danh sách việc cần làm, xếp theo độ ưu tiên (Product Owner giữ).",
         "- **Sprint**: vòng làm việc cố định, thường 1 đến 4 tuần, kết thúc bằng một bản chạy được.",
@@ -531,7 +531,7 @@ class CheckoutService {
         { name: "Deploy khác release", one: "Deploy là đưa code lên, release là cho người dùng dùng", say: "Em tách deploy với release bằng feature flag: code lên production trước, bật cho người dùng khi sẵn sàng, và rollback bằng cách tắt flag." },
         { name: "Feature flag", one: "Bật hoặc tắt tính năng bằng cấu hình", say: "Feature flag cho em đưa code dở dang lên trunk mà không lộ, và rollback trong vài giây. Đổi lại phải dọn flag cũ và test cả hai đường." },
         { name: "Definition of Done", one: "Tiêu chí chung để coi việc là xong", say: "DoD là cam kết của đội, ví dụ đã review, test qua, merge, deploy được. Chưa đạt thì chưa xong." },
-        { name: "Agile so với waterfall", one: "Giao từng phần nhỏ và điều chỉnh, thay vì giao một lần ở cuối", say: "Waterfall phát hiện sai ở cuối. Agile giao từng phần chạy được theo sprint để nhận phản hồi sớm và giảm rủi ro mỗi lần release." },
+        { name: "Agile so với waterfall", one: "Giao từng phần dùng được và điều chỉnh theo phản hồi; lịch lên production chỉ là một tín hiệu", say: "Waterfall phát hiện sai ở cuối. Agile giao phần dùng được theo sprint, nhận phản hồi và đổi backlog. Lịch phát hành production theo tháng vì quy định vẫn có thể là Agile nếu đội demo và điều chỉnh mỗi hai tuần." },
       ],
       predict: {
         question: "Đội gom tất cả tính năng của quý rồi lên production một lần, và lần nào cũng có sự cố lớn. Nguyên nhân gốc thường là gì?",
@@ -548,7 +548,7 @@ class CheckoutService {
         title: "Chuỗi nhân quả cần nhớ",
         lines: [
           "Tách deploy khỏi release bằng feature flag, release nhỏ thường xuyên, thì không cần xào nấu nhánh để chọn tính năng.",
-          "Gom hết rồi mới lên là waterfall: rủi ro dồn vào một ngày. Agile giao từng phần chạy được qua sprint.",
+          "Gom thay đổi lớn rồi lên một lần dồn rủi ro vào một ngày. Agile đánh giá qua vòng phản hồi, đổi backlog và phần dùng được mỗi sprint, không chỉ qua lịch lên production.",
         ],
       },
       quiz: {
@@ -565,7 +565,7 @@ class CheckoutService {
     },
   ],
   modelAnswer:
-    "Em hình dung Git theo ba nơi là working tree, staging và repository, và branch chỉ là con trỏ vào một commit. Khi làm nhóm em tạo branch ngắn, mở PR nhỏ để review, cập nhật branch bằng rebase khi nó chỉ mình em dùng, và nhập PR bằng squash hoặc merge theo quy ước của nhóm. Gặp conflict em đọc hai phía, hiểu ý định rồi mới sửa, chạy test rồi commit. Về undo, chưa commit thì restore, đã push thì revert để không phá lịch sử, còn reset chỉ dùng ở local, và nếu lỡ mất commit thì reflog cứu được. Em không rebase hay force push nhánh chung. Nếu develop có nhiều tính năng mà go-live chỉ muốn tính năng của em thì em cắt release từ main rồi cherry-pick đúng commit, hoặc revert phần chưa muốn, hoặc tốt nhất là dùng feature flag để deploy khác release và rollback bằng cách tắt flag. Về lâu dài em ủng hộ release nhỏ, thường xuyên theo Agile, vì gom hết rồi mới lên là cách waterfall và dồn rủi ro vào một ngày.",
+    "Em hình dung Git theo ba nơi là working tree, staging và repository, và branch chỉ là con trỏ vào một commit. Khi làm nhóm em tạo branch ngắn, mở PR nhỏ để review, cập nhật branch bằng rebase khi nó chỉ mình em dùng, và nhập PR bằng squash hoặc merge theo quy ước của nhóm. Gặp conflict em đọc hai phía, hiểu ý định rồi mới sửa, chạy test rồi commit. Về undo, chưa commit thì restore, đã push thì revert để không phá lịch sử, còn reset chỉ dùng ở local, và nếu lỡ mất commit thì reflog cứu được. Em không rebase hay force push nhánh chung. Nếu develop có nhiều tính năng mà go-live chỉ muốn tính năng của em thì em cắt release từ main rồi cherry-pick đúng commit, hoặc revert phần chưa muốn, hoặc tốt nhất là dùng feature flag để deploy khác release và rollback bằng cách tắt flag. Về lâu dài em ủng hộ release nhỏ, thường xuyên theo Agile, vì gom nhiều thay đổi rồi lên một lần dồn rủi ro vào một ngày. Em đánh giá Agile qua phần dùng được mỗi sprint và việc đổi backlog theo phản hồi, không chỉ qua lịch lên production.",
   cards: [
     { q: "Working tree, staging, repository khác nhau thế nào?", a: "Working tree là file thật đang sửa. Staging là danh sách thay đổi chọn cho commit kế. Repository là lịch sử commit." },
     { q: "Branch và HEAD là gì?", a: "Branch là con trỏ có tên vào một commit. HEAD là con trỏ cho biết em đang đứng ở đâu, thường trỏ vào một branch." },
@@ -578,6 +578,6 @@ class CheckoutService {
     { q: "Git flow, GitHub flow, trunk-based?", a: "Git flow: main, develop, feature, release, hotfix. GitHub flow: main và branch ngắn kèm PR. Trunk-based: commit vào trunk thường xuyên, dùng feature flag." },
     { q: "Develop có nhiều tính năng, chỉ muốn lên một tính năng?", a: "Cắt release từ main rồi cherry-pick commit của tính năng đó, hoặc revert phần chưa muốn, hoặc tắt phần chưa muốn bằng feature flag." },
     { q: "Deploy khác release thế nào?", a: "Deploy là đưa code lên production. Release là cho người dùng dùng. Feature flag tách hai việc, rollback bằng cách tắt flag." },
-    { q: "Agile khác waterfall ra sao?", a: "Waterfall làm hết rồi giao một lần ở cuối. Agile giao từng phần chạy được theo sprint, nhận phản hồi và điều chỉnh sớm." },
+    { q: "Agile khác waterfall ra sao?", a: "Waterfall làm hết rồi giao một lần ở cuối. Agile giao phần dùng được theo sprint, nhận phản hồi và đổi backlog. Lịch lên production theo tháng vẫn có thể là Agile nếu đội demo và điều chỉnh đều." },
   ],
 };

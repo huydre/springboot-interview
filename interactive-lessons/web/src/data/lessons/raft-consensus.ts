@@ -144,7 +144,8 @@ t=31  n1 becomes LEADER of term 2`,
         "- **Leader nhận lệnh**: thêm vào cuối log của mình. Lúc này **chưa commit**.",
         "- **AppendEntries**: leader gửi entry mới cho follower. Heartbeat chính là AppendEntries rỗng.",
         "- **Kiểm tra khớp**: mỗi AppendEntries kèm index và term của entry ngay trước. Follower không khớp thì từ chối, leader lùi lại một entry và gửi lại, tới khi khớp. Phần đuôi lệch của follower bị ghi đè bằng log của leader.",
-        "- **Commit**: khi **đa số** node đã ghi entry đó, leader đánh dấu commit, áp dụng vào state machine và trả lời client thành công. Follower biết commit index qua lần AppendEntries tiếp theo.",
+        "- **Commit**: khi **đa số** node đã ghi một entry **thuộc term hiện tại của leader**, leader đánh dấu commit entry đó (và mọi entry đứng trước nó trong log), áp dụng vào state machine và trả lời client thành công. Follower biết commit index qua lần AppendEntries tiếp theo.",
+        "Chữ \"thuộc term hiện tại\" là luật thật của Raft: leader **không commit entry của term cũ chỉ bằng cách đếm bản sao**. Entry cũ chỉ được commit gián tiếp, khi một entry của term hiện tại đứng sau nó đã commit. Lý do và ví dụ 5 node ở phần \"Entry của term cũ\" bên dưới.",
         "Còn lại một câu hỏi: leader chết ngay sau khi commit, leader mới có chắc giữ entry đó không? Có, nhờ **luật bầu cử** ở Phần 2: node chỉ bầu cho candidate có log ít nhất mới bằng mình (so term của entry cuối, bằng nhau thì so độ dài). Entry đã commit nằm trên đa số; candidate cần phiếu của đa số; hai đa số luôn giao nhau ở ít nhất một node có entry đó, và node này sẽ từ chối candidate thiếu entry. Vậy **leader mới luôn có đủ mọi entry đã commit**.",
       ],
       predict: {
@@ -181,6 +182,7 @@ t=21  n0 commits index 1 (x=1), stored on 5/5
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
         lines: [
+          "Leader chỉ đếm bản sao để commit entry của term hiện tại; entry term cũ được commit theo khi entry term hiện tại sau nó commit.",
           "Entry đã commit nằm trên đa số → mọi leader mới cần phiếu đa số → hai đa số giao nhau → node chung từ chối candidate thiếu entry → leader mới luôn có entry đã commit.",
         ],
       },
@@ -199,6 +201,31 @@ t=21  n0 commits index 1 (x=1), stored on 5/5
         answer: 1,
         explain: "Đây là luật bầu cử (election restriction). Candidate thiếu entry đã commit sẽ bị ít nhất một node trong đa số từ chối, nên không thể thắng.",
       },
+      parts: [
+        {
+          id: "old-term-entry",
+          senior: true,
+          title: "Entry của term cũ: vì sao đủ đa số vẫn chưa commit",
+          intro: [
+            "Ví dụ 5 node n1..n5, mọi node đều có entry `1:1` (index 1, term 1). Term 3: leader n1 ghi `2:3` vào n1 và n2 rồi chết. Term 4: n5 thắng bầu cử bằng phiếu của n3, n4, ghi `2:4` chỉ vào n5 rồi chết. Term 5: n1 sống lại và thắng (phiếu n2, n3, n4), rồi sao chép `2:3` sang n3. Giờ `2:3` nằm trên n1, n2, n3, tức 3/5 node, đủ đa số, nhưng **n1 không được commit nó chỉ vì đếm đủ 3**.",
+            "Vì sao? Giả sử n1 commit `2:3` rồi chết. n5 sống lại: entry cuối của n5 có term 4, lớn hơn term 3 của n2, n3, n4, nên theo luật bầu cử cả ba đều bỏ phiếu cho n5. n5 thắng term 6 và ghi đè `2:3` bằng `2:4`. Một entry đã báo commit bị mất. Đây là kịch bản trong bài báo Raft (mục 5.4.2, hình 8). Đếm đủ bản sao của entry term cũ không chứng minh được nó có mặt ở mọi leader về sau.",
+            "Cách Raft xử lý: leader term 5 ghi entry `3:5` của chính term 5 ngay sau `2:3`. Khi `3:5` đã nằm trên đa số, leader commit `3:5`. Vì log của mọi node khớp nhau tới index đó, `2:3` đứng trước `3:5` nên cũng được commit theo. Từ lúc này, luật bầu cử bảo đảm mọi leader sau đều có `3:5`, và do đó có `2:3`.",
+            "Ví dụ ba mốc: (1) `2:3` trên n1, n2, n3, term hiện tại 5: **chưa commit**. (2) n1 ghi `3:5`, n2 và n3 sao chép: `3:5` trên 3/5 node, commit index lên 3. (3) `2:3` đã commit gián tiếp.",
+          ],
+          takeaway: { lines: ["Đếm bản sao chỉ đủ cho entry thuộc term hiện tại của leader.", "Entry term cũ được commit theo khi entry term hiện tại phía sau nó commit."] },
+          quiz: {
+            question: "Cluster 5 node, leader mới ở term 5. Entry `2:3` (index 2, term 3) có trên 3/5 node, chưa có entry term 5 nào. Leader có được commit `2:3` ngay chỉ vì đủ 3/5 bản sao không?",
+            options: [
+              "Có, đa số đã ghi thì commit",
+              "Không; đủ đa số chưa đủ để chắc không bị ghi đè bởi leader sau. Phải ghi và commit một entry term 5 đứng sau, khi đó `2:3` được commit theo",
+              "Không, phải đủ cả 5 node mới commit entry term cũ",
+              "Có, nếu entry đó đã được gửi lại ít nhất hai lần",
+            ],
+            answer: 1,
+            explain: "Raft chỉ commit trực tiếp entry của term hiện tại bằng cách đếm bản sao (bài báo Raft mục 5.4.2). Entry term cũ được commit gián tiếp khi entry term hiện tại sau nó commit, vì lúc đó mọi leader về sau đều chứa cả hai. Không cần đủ cả 5 node: đa số của entry term hiện tại là đủ.",
+          },
+        },
+      ],
     },
     {
       id: "quorum",

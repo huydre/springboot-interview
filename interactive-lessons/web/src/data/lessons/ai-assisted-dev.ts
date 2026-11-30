@@ -277,8 +277,8 @@ Hoi BA: "ngay" tinh theo gio nao? (SRS chua ghi)
       senior: true,
       intro: [
         "Ai dùng AI lâu cũng gặp: đầu phiên trả lời nhanh và chuẩn, sau vài giờ chat cùng một phiên thì chậm, quên quy ước đã dặn, sửa lại thứ đã sửa. Nguyên nhân nằm ở **context window**.",
-        "**Context window** là lượng token tối đa mô hình xử lý trong một lần gọi. Mô hình không có trí nhớ giữa các lần gọi: mỗi lượt, ứng dụng gửi lại **toàn bộ lịch sử** (lời nhắn, code đã dán, kết quả tool) cùng câu hỏi mới.",
-        "Vì vậy phiên dài gây ba vấn đề:",
+        "**Context window** là lượng token tối đa mô hình xử lý trong một lần gọi. Mô hình không có trí nhớ giữa các lần gọi: mỗi lượt, mô hình chỉ xử lý **ngữ cảnh mà ứng dụng chọn gửi**. Có thể là toàn bộ lịch sử (lời nhắn, code đã dán, kết quả tool), một bản rút gọn, hoặc dữ liệu truy xuất thêm, cộng câu hỏi mới. Ví dụ: đến lượt 50, công cụ thay 40 lượt đầu bằng một bản tóm tắt và nạp lại file quy ước; mô hình không nhận nguyên 49 lượt cũ. Bài dùng cách đơn giản nhất để dễ thấy: gửi nguyên lịch sử.",
+        "Khi ứng dụng gửi nhiều lịch sử, phiên dài gây ba vấn đề:",
         "- **Chậm hơn**: mỗi lượt mô hình phải xử lý nhiều token đầu vào hơn, nên thời gian chờ token đầu tiên tăng.",
         "- **Đắt hơn**: phí tính theo token, lịch sử gửi lại mỗi lượt nên chi phí cộng dồn. Prompt caching của một số nhà cung cấp giảm phần lặp lại nhưng không làm lịch sử ngắn đi.",
         "- **Kém chính xác hơn**: ngữ cảnh dài chứa nhiều thông tin cũ, mâu thuẫn (code bản cũ và bản mới, hướng đã bỏ). Mô hình dễ bám vào thông tin sai hoặc bỏ sót chi tiết nằm giữa ngữ cảnh dài. Khi gần đầy, công cụ có thể tự tóm tắt hoặc cắt bớt phần cũ, và quy ước em dặn đầu phiên có thể mất.",
@@ -294,14 +294,14 @@ Hoi BA: "ngay" tinh theo gio nao? (SRS chua ghi)
         chips: ["context window", "token", "gửi lại lịch sử", "chia phiên"],
         cards: [
           {
-            title: "Mỗi lượt gửi lại toàn bộ lịch sử",
+            title: "Mỗi lượt gửi lại phần lịch sử ứng dụng chọn",
             diagram: {
               kind: "flow",
               steps: ["Lượt 1: rule + câu hỏi", "Lượt 10: rule + 9 lượt cũ + code đã dán + câu hỏi", "Lượt 50: lịch sử rất dài, gần đầy window"],
               ok: ["Phiên ngắn theo tác vụ", "Nhanh, rẻ, bám đúng quy ước"],
               bad: ["Phiên kéo dài nhiều việc", "Chậm, đắt, quên hoặc lẫn quy ước"],
             },
-            notes: ["Mô hình không 'nhớ' giữa các lần gọi, cái nó thấy chỉ là những gì được gửi trong lượt đó."],
+            notes: ["Mô hình không 'nhớ' giữa các lần gọi, cái nó thấy chỉ là những gì được gửi trong lượt đó. Sơ đồ vẽ trường hợp gửi nguyên lịch sử; nhiều công cụ nén hoặc cắt bớt khi gần đầy."],
             takeaway: "Ngữ cảnh càng dài, mỗi lượt càng nặng",
           },
           {
@@ -322,12 +322,12 @@ Hoi BA: "ngay" tinh theo gio nao? (SRS chua ghi)
         question: "Vì sao cùng một phiên chat dài thì về sau AI trả lời chậm hơn?",
         options: [
           "Vì server của nhà cung cấp bị quá tải theo thời gian",
-          "Vì mỗi lượt ứng dụng gửi lại toàn bộ lịch sử, đầu vào ngày càng nhiều token nên xử lý lâu hơn",
+          "Vì ứng dụng thường gửi lại lịch sử (đầy đủ hoặc phần chưa bị rút gọn) mỗi lượt, đầu vào ngày càng nhiều token nên xử lý lâu hơn",
           "Vì mô hình học thêm từ em và trở nên lớn hơn",
           "Vì máy tính của em hết RAM",
         ],
         answer: 1,
-        explain: "Mô hình không giữ trạng thái giữa các lần gọi. Lịch sử được gửi lại mỗi lượt, nên lượt sau có đầu vào dài hơn lượt trước. Mô hình cũng không học thêm từ phiên chat của em.",
+        explain: "Mô hình không giữ trạng thái giữa các lần gọi. Lịch sử (hoặc bản rút gọn của nó) được gửi lại mỗi lượt, nên lượt sau thường có đầu vào dài hơn lượt trước cho tới khi công cụ nén. Mô hình cũng không học thêm từ phiên chat của em.",
       },
     },
     {

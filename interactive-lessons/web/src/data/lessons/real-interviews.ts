@@ -35,7 +35,7 @@ export const realInterviews: Lesson = {
       title: "Phần 1: Ba buổi phỏng vấn và cách dùng bài này",
       intro: [
         "Đọc danh sách câu hỏi là cách nhanh nhất để biết người ta thật sự hỏi gì. Bài này gom câu hỏi từ ba buổi phỏng vấn backend có thật, viết lại ngắn gọn và đã ẩn danh: không tên công ty, không tên người, không con số lương.",
-        "Mỗi câu có hai phần: **dàn ý trả lời** (bấm để mở) và **bài nên học** để hiểu sâu. Dàn ý là hướng trả lời chung cho phỏng vấn, không phải đáp án duy nhất. Hãy tự trả lời thành tiếng trước, rồi mới mở dàn ý để đối chiếu.",
+        "Ba buổi chỉ là mẫu, không phải thống kê và không cho biết điểm đậu. Hãy luyện giải thích luồng ở buổi A và lý do đặt kiểm tra ở backend ở buổi C, thay vì suy ra chuẩn tuyển. Mỗi câu có hai phần: **dàn ý trả lời** (bấm để mở) và **bài nên học** để hiểu sâu. Dàn ý là hướng trả lời chung cho phỏng vấn, không phải đáp án duy nhất. Hãy tự trả lời thành tiếng trước, rồi mới mở dàn ý để đối chiếu.",
         "Bấm từng dòng để xem điểm nổi bật của mỗi buổi.",
       ],
       widgetTitle: "Ba buổi, ba kiểu câu hỏi",
@@ -47,7 +47,7 @@ export const realInterviews: Lesson = {
       takeaway: {
         lines: [
           "Dự án trong CV là điểm khởi đầu: mọi công nghệ ghi ở đó đều có thể bị hỏi đến tận bản chất.",
-          "Cấp độ càng cao, câu hỏi càng thiên về thiết kế và đánh đổi hơn là định nghĩa.",
+          "Ba buổi cho thấy các kiểu hỏi khác nhau, không xác lập chuẩn Junior hay Middle. Buổi A là junior mà vẫn có câu thiết kế hệ thống chấm bài; buổi C hỏi sâu thiết kế như ai kiểm tra quyền ký sai cấp.",
         ],
       },
       quiz: {
@@ -71,7 +71,7 @@ export const realInterviews: Lesson = {
       ],
       widgetTitle: "Các câu hỏi của buổi A",
       cheat: [
-        { name: "Thiết kế hệ thống chấm bài", one: "Bài thiết kế nhỏ. Học: Kafka cơ bản, và bài RabbitMQ (sẽ có).", say: "Nộp bài chỉ lưu bản ghi submission trạng thái PENDING rồi trả 202 kèm id. Một queue giữ các job, nhiều worker lấy job ra chấm trong sandbox, ghi kết quả và đổi trạng thái. Client hỏi lại bằng polling hoặc nhận qua SSE." },
+        { name: "Thiết kế hệ thống chấm bài", one: "Bài thiết kế nhỏ. Học: Kafka cơ bản, và [bài RabbitMQ](?bai=rabbitmq).", say: "Nộp bài chỉ lưu bản ghi submission trạng thái PENDING rồi trả 202 kèm id. Một queue giữ các job, nhiều worker lấy job ra chấm trong sandbox, ghi kết quả và đổi trạng thái. Client hỏi lại bằng polling hoặc nhận qua SSE." },
         { name: "RabbitMQ khi nhiều người thi cùng lúc, xử lý lỗi", one: "Đi sâu vào message queue.", say: "Nhiều consumer cùng lấy từ một queue, prefetch nhỏ để job nặng không dồn vào một worker. Chỉ ack sau khi chấm xong và lưu kết quả. Lỗi thì retry có giới hạn, quá số lần thì đẩy vào dead-letter queue. Việc chấm phải idempotent theo submission id vì message có thể bị giao lại." },
         { name: "Tối ưu truy vấn", one: "Học: bài Index và EXPLAIN.", say: "Đo trước bằng EXPLAIN ANALYZE rồi mới sửa: index đúng cột lọc và sắp xếp, tránh SELECT *, tránh bọc hàm quanh cột có index, phân trang theo keyset khi dữ liệu lớn. Đo lại sau khi sửa." },
         { name: "Có mấy loại index, cơ chế giải phóng bộ nhớ (PostgreSQL)", one: "Bối cảnh PostgreSQL. Học: bài Index và EXPLAIN.", say: "PostgreSQL có B-tree (mặc định), Hash, GiST, SP-GiST, GIN và BRIN. Giải phóng bộ nhớ thường là chuyện dead tuple: UPDATE và DELETE để lại bản ghi cũ do MVCC, VACUUM dọn để tái dùng chỗ, autovacuum tự chạy nền. Nếu người hỏi ý nói JVM thì hỏi lại, vì đó là chuyện GC." },
@@ -157,8 +157,8 @@ export const realInterviews: Lesson = {
         { name: "Một ca tối ưu cụ thể, và nếu 10 triệu bản ghi", one: "Câu hỏi kiểm tra chiều sâu.", say: "Chỉ kể ca bạn thật sự đo được. Với 10 triệu bản ghi: index đúng, phân trang keyset, tránh đếm toàn bảng, cân nhắc partition và cache. Chưa gặp thì nói thẳng rồi nêu cách tiếp cận." },
         { name: "Sequence diagram thể hiện gì", one: "Câu về quy trình thiết kế.", say: "Thứ tự thông điệp giữa các thành phần (người dùng, frontend, backend, database): validate, xử lý, mã trả về, nhánh lỗi. Vẽ trước khi code và có người review." },
         { name: "Dùng AI khi code, SRS, MCP, vì sao phiên dài thì chậm", one: "Câu hỏi thời đại.", say: "Cho AI đọc code, viết rule convention, bắt tái dùng lớp base; biến SRS thành checklist và test. MCP là giao thức chuẩn nối ứng dụng AI với công cụ và dữ liệu. Phiên dài chậm vì ngữ cảnh phình to, nên chia phiên theo tác vụ và nén lại." },
-        { name: "Git flow, và chỉ đưa một tính năng lên production", one: "Học: bài Project Story và nhánh làm việc (sẽ có bài Git).", say: "Tách nhánh từ develop, merge qua pull request. Muốn chỉ lên một tính năng thì lấy riêng commit của nó bằng cherry-pick sang nhánh release, hoặc dùng feature flag để code đã lên nhưng đang tắt." },
-        { name: "Quy trình của em là Agile hay waterfall", one: "Câu hỏi bắt mâu thuẫn.", say: "Agile là phát hành từng phần nhỏ theo sprint, tính năng xong và test xong thì lên, không chờ nhau. Gom hết rồi mới lên cùng lúc là cách làm giống waterfall. Mô tả đúng quy trình thật." },
+        { name: "Git flow, và chỉ đưa một tính năng lên production", one: "Học: [bài Git và Agile](?bai=git-agile).", say: "Tách nhánh từ develop, merge qua pull request. Muốn chỉ lên một tính năng thì lấy riêng commit của nó bằng cherry-pick sang nhánh release, hoặc dùng feature flag để code đã lên nhưng đang tắt." },
+        { name: "Quy trình của em là Agile hay waterfall", one: "Câu hỏi bắt mâu thuẫn.", say: "Agile là giao phần dùng được theo vòng ngắn và đổi backlog theo phản hồi. Gom mọi thứ rồi giao một lần ở cuối, không có phản hồi ở giữa, là waterfall. Lịch lên production theo tháng vì quy định không tự làm đội thành waterfall. Mô tả đúng quy trình thật. Học: `?bai=git-agile`." },
         { name: "Em có câu hỏi nào cho bên mình không", one: "Luôn có ở cuối buổi.", say: "Hỏi về quy trình phát triển, công nghệ đang dùng, CI/CD, cách đo chất lượng, lộ trình của người mới. Đừng hỏi thứ đã có trong tin tuyển dụng." },
       ],
       takeaway: {

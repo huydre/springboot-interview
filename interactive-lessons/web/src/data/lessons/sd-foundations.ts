@@ -364,7 +364,7 @@ export const sdFoundations: Lesson = {
         "**Retry và timeout khi tích hợp nhiều hệ thống**, các điểm đáng nói:",
         "- **Timeout ở mọi lời gọi ra ngoài**, và timeout của từng bước nhỏ hơn timeout tổng của request.",
         "- **Retry chỉ với thao tác idempotent**, kèm backoff và jitter, và giới hạn số lần.",
-        "- **Đừng retry chồng nhiều tầng**: ba tầng, mỗi tầng thử 3 lần, một request gốc thành 3 × 3 × 3 = 27 lời gọi tới hệ thống đang yếu, làm nó sập hẳn. Chỉ retry ở một tầng.",
+        "- **Đừng retry chồng nhiều tầng**. Ví dụ nhỏ: hai tầng, mỗi tầng gọi một lần rồi thử lại một lần (tổng 2 lần gọi mỗi tầng). Nhà cung cấp ở cuối có thể nhận 2 × 2 = 4 lời gọi cho một request gốc. Với ba tầng, mỗi tầng thử tối đa 3 lần **tính cả lần đầu**, một request gốc có thể thành 3 × 3 × 3 = 27 lời gọi tới hệ thống đang yếu, làm nó sập hẳn. (Nếu mỗi tầng thử lại 3 lần sau lần đầu, tức 4 lần gọi, con số là 4 × 4 × 4 = 64.) Chỉ retry ở một tầng.",
         "- **Idempotency key** cho thao tác như thanh toán, để thử lại không trừ tiền hai lần.",
         "- **Circuit breaker** để ngừng gọi hệ thống đang lỗi, **dead-letter queue** cho message xử lý mãi không được, và **đối soát** định kỳ với hệ thống bên ngoài không đáng tin.",
         "**Stateful và stateless**: kinh nghiệm hay chia sẻ là giữ phần lớn hệ thống stateless để scale dễ, đẩy state ra Redis, database hoặc object storage, và với phần stateful bắt buộc phải có (database, broker) thì ưu tiên dịch vụ có quản lý, tự vận hành chỉ khi có lý do rõ (Phần 5).",
@@ -386,7 +386,7 @@ export const sdFoundations: Lesson = {
         ],
       },
       quiz: {
-        question: "Ba tầng service gọi nối tiếp nhau, mỗi tầng cấu hình retry tối đa 3 lần. Hệ thống ở cuối đang yếu. Hậu quả có thể xảy ra?",
+        question: "Ba tầng service gọi nối tiếp nhau, mỗi tầng được phép thử tối đa 3 lần tính cả lần gọi đầu, và lỗi ở cuối kéo dài. Hệ thống ở cuối đang yếu. Hậu quả có thể xảy ra?",
         options: [
           "Không đổi gì vì retry giúp thành công",
           "Một request gốc có thể thành 27 lời gọi tới hệ thống cuối, làm nó yếu hơn nữa",
@@ -394,7 +394,7 @@ export const sdFoundations: Lesson = {
           "Hệ thống cuối tự scale",
         ],
         answer: 1,
-        explain: "Retry chồng nhau nhân lên: 3 × 3 × 3 = 27. Hệ thống đang yếu nhận thêm tải chính do retry gây ra rồi sập hẳn. Chỉ nên retry ở một tầng.",
+        explain: "Retry chồng nhau nhân lên: mỗi tầng tối đa 3 lần gọi nên 3 × 3 × 3 = 27 trong trường hợp xấu nhất. Nếu hiểu là 3 lần thử lại sau lần đầu (4 lần gọi mỗi tầng) thì là 64. Hệ thống đang yếu nhận thêm tải chính do retry gây ra rồi sập hẳn. Chỉ nên retry ở một tầng.",
       },
     },
   ],

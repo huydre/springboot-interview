@@ -13,10 +13,10 @@ export const microservices: Lesson = {
   subtitle:
     "Chia service theo domain, chọn gọi đồng bộ hay qua event, discovery và API Gateway, saga thay cho transaction chung, bảo mật giữa các service, và tracing, test, triển khai khi một request đi qua nhiều service.",
   openingQuiz: {
-    question: "Order-service gọi đồng bộ lần lượt 4 service, mỗi service sẵn sàng 99,9%. Cả chuỗi sẵn sàng khoảng bao nhiêu?",
+    question: "Order-service gọi đồng bộ lần lượt 4 service, cả 4 đều bắt buộc, mỗi service sẵn sàng 99,9% và lỗi của chúng độc lập với nhau. Cả chuỗi sẵn sàng khoảng bao nhiêu?",
     options: ["99,9%, bằng service yếu nhất", "99,6%, vì tỉ lệ nhân với nhau", "99,99%, vì có nhiều service", "Không tính được"],
     answer: 1,
-    explain: "0,999^4 ≈ 0,996: mỗi tháng thêm khoảng 2,9 giờ lỗi. Càng nhiều lời gọi đồng bộ nối tiếp, càng dễ hỏng.",
+    explain: "Với giả định cả 4 đều bắt buộc và lỗi độc lập: 0,999^4 ≈ 0,996, mỗi tháng khoảng 2,9 giờ lỗi. Nếu bốn dịch vụ cùng mất điện đúng 1 giờ trong 1.000 giờ thì chuỗi vẫn đạt 99,9%, không phải 99,6%, vì lỗi không độc lập. Ví dụ đủ để thấy xu hướng: càng nhiều lời gọi đồng bộ bắt buộc nối tiếp, càng dễ hỏng.",
   },
   roadmap: [
     "Chặng 1: chia service và dữ liệu.",
@@ -67,7 +67,7 @@ export const microservices: Lesson = {
         "Đã chia service, giờ chúng phải nói chuyện với nhau. Có hai kiểu:",
         "- **Đồng bộ** (HTTP, gRPC) khi bên gọi cần kết quả ngay để trả lời người dùng: kiểm tra tồn kho trước khi tạo đơn.",
         "- **Bất đồng bộ** (Kafka, RabbitMQ) khi chỉ cần báo \"việc này đã xảy ra\": đơn đã thanh toán thì gửi email, cộng điểm, cập nhật báo cáo.",
-        "Vì sao không gọi đồng bộ hết: gọi nối tiếp thì độ trễ **cộng** lại và độ sẵn sàng **nhân** lại (câu hỏi mở đầu). Với event, service bên kia chết một lúc cũng không làm hỏng request. Đổi lại dữ liệu chỉ **nhất quán sau một khoảng** (eventual consistency).",
+        "Vì sao không gọi đồng bộ hết: gọi nối tiếp thì độ trễ **cộng** lại, và độ sẵn sàng **nhân** lại khi mọi service đều bắt buộc và lỗi của chúng độc lập (câu hỏi mở đầu). Nếu lỗi có chung nguyên nhân, như cùng nguồn điện, thì phép nhân không còn đúng. Với event, service bên kia chết một lúc cũng không làm hỏng request. Đổi lại dữ liệu chỉ **nhất quán sau một khoảng** (eventual consistency).",
         "Code mới trong Spring gọi HTTP đồng bộ bằng `RestClient` (Spring 6.1+). Lời gọi nào cũng phải có **timeout**: không có thì một service treo làm bên gọi treo theo, hết thread. Retry và circuit breaker xem bài System Design Concepts, Phần 5.",
       ],
       after: [

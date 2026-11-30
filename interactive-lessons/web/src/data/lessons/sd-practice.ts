@@ -295,6 +295,7 @@ export const sdPractice: Lesson = {
             "- **`provider_txn_id` unique**: cùng một giao dịch chỉ ghi một lần.",
             "- **Chuyển trạng thái có điều kiện**: `UPDATE orders SET status = 'PAID' WHERE id = :orderId AND status = 'PENDING_PAYMENT'`. Webhook thứ hai cập nhật 0 dòng nên không làm gì.",
             "Đơn sang PAID thì ghi event vào outbox trong cùng transaction, relay đẩy lên Kafka để gửi email. Như vậy không có cảnh đơn đã PAID mà mất event.",
+            "Ba lớp trên chỉ xử lý **webhook tới nhiều lần**. Ca provider timeout và ca tiền tới sau khi đơn đã hết hạn nằm ở phần tiếp theo.",
           ],
           takeaway: {
             lines: [
@@ -310,7 +311,41 @@ export const sdPractice: Lesson = {
               "Xoá đơn rồi tạo lại",
             ],
             answer: 1,
-            explain: "Điều kiện trạng thái biến việc chuyển PENDING_PAYMENT → PAID thành chỉ xảy ra được một lần; unique trên mã giao dịch chặn ghi trùng.",
+            explain: "Điều kiện trạng thái biến việc chuyển PENDING_PAYMENT → PAID thành chỉ xảy ra được một lần; unique trên mã giao dịch chặn ghi trùng. Điều này chỉ giải quyết webhook lặp, chưa giải quyết tiền tới muộn (phần sau).",
+          },
+        },
+        {
+          id: "checkout-payment-unknown",
+          senior: true,
+          title: "Timeout, tiền tới muộn và hoàn tiền",
+          intro: [
+            "Ví dụ trước khi vào chi tiết: máy quẹt thẻ treo, màn hình báo lỗi, nhưng khách nhận tin nhắn đã bị trừ tiền. Thu ngân tra mã giao dịch trước khi thu lại hoặc huỷ đơn. Hệ thống làm y như vậy.",
+            "**Timeout nghĩa là chưa biết kết quả (`UNKNOWN`), không phải chưa thu tiền.** Cuộc gọi tới provider có thể đã thành công ở phía họ. Vì vậy:",
+            "- **Ghi một bản ghi payment attempt bền trước khi gọi provider**: `payment_attempt(id, order_id, provider_ref, status, amount)` với `status` là `STARTED`. `id` này gửi cho provider làm idempotency key, nên gọi lại cùng attempt không thu thêm lần hai.",
+            "- **Timeout thì đặt attempt sang `UNKNOWN`**, không sang `FAILED`, và không nhả kho ngay.",
+            "- **Đối soát (reconciliation)**: một job định kỳ hỏi provider về mọi attempt `UNKNOWN`, và so danh sách giao dịch cuối ngày của provider với bảng attempt của mình. Hỏi ra `SUCCEEDED` thì chuyển đơn sang `PAID`; ra `FAILED` thì mới nhả kho.",
+            "- **Hoàn tiền idempotent**: yêu cầu hoàn tiền mang khoá `refund:{attemptId}`, bảng refund có unique trên khoá đó, nên chạy hai lần chỉ hoàn một lần.",
+            "Ba ca timeline cần tự tính tay (đơn 500.000 đồng, giữ hàng 15 phút):",
+            "- **Timeout**: 10:00 giữ hàng, ghi attempt `STARTED`. 10:00:05 gọi provider, timeout, attempt thành `UNKNOWN`. 10:02 job đối soát hỏi provider: đã thu, attempt thành `SUCCEEDED`, đơn thành `PAID`. Nếu provider trả chưa thu thì attempt `FAILED` và kho được nhả.",
+            "- **Lặp và hai việc cùng lúc**: webhook báo thu tiền và job đối soát cùng thấy attempt `UNKNOWN`. Cả hai chạy `UPDATE orders SET status = 'PAID' WHERE id = ? AND status = 'PENDING_PAYMENT'`: một bên đổi 1 dòng, bên kia 0 dòng và dừng. Webhook gửi lần hai cũng 0 dòng (đã PAID).",
+            "- **Đến muộn**: đơn hết hạn lúc 10:15, job đã nhả kho và đặt đơn `CANCELLED`. Lúc 10:16 webhook báo thu tiền. `UPDATE ... WHERE status = 'PENDING_PAYMENT'` cập nhật 0 dòng, nên đơn không mở lại. Nhưng **0 dòng không có nghĩa là bỏ qua**: hệ thống ghi nhận khoản thu và tạo yêu cầu hoàn tiền với khoá `refund:{attemptId}`. Nếu hàng vẫn còn và nghiệp vụ cho phép thì có thể tạo đơn mới theo lựa chọn của khách, không tự chuyển đơn cũ sang `PAID`.",
+          ],
+          takeaway: {
+            lines: [
+              "Timeout là UNKNOWN. Ghi attempt trước, đối soát sau, hoàn tiền có khoá chống trùng.",
+              "Điều kiện `status = 'PENDING_PAYMENT'` chặn lặp, nhưng tiền tới muộn vẫn phải được ghi nhận và hoàn.",
+            ],
+          },
+          quiz: {
+            question: "Đơn hết hạn lúc 10:15, kho đã nhả và đơn là CANCELLED. Lúc 10:16 webhook từ provider báo đã thu tiền. Xử lý nào đúng nhất?",
+            options: [
+              "Chuyển đơn sang PAID, vì tiền đã thu",
+              "Bỏ qua webhook vì UPDATE ... WHERE status = 'PENDING_PAYMENT' cập nhật 0 dòng",
+              "Giữ đơn CANCELLED, ghi nhận khoản thu vào payment attempt và tạo yêu cầu hoàn tiền idempotent (hoặc cho khách chọn đặt lại)",
+              "Xoá đơn và attempt để khỏi lệch dữ liệu",
+            ],
+            answer: 2,
+            explain: "Mở lại đơn có thể bán một món mà kho đã giao cho người khác. Bỏ qua thì khách bị trừ tiền mà không có đơn. Cách đúng là ghi nhận tiền đã tới và hoàn lại, với khoá chống trùng để chạy lại không hoàn hai lần. Giả định: sản phẩm không cho mở lại đơn đã huỷ.",
           },
         },
       ],
@@ -697,5 +732,5 @@ ORDER BY rank DESC LIMIT 20;`,
     },
   ],
   modelAnswer:
-    "Em đi theo bảy bước: hỏi lại yêu cầu, ước lượng, API, data model, sơ đồ tổng thể, deep dive và trade-off. Với URL shortener, giả định 1 triệu link mỗi ngày đọc gấp 100 thì ghi chỉ khoảng 12 mỗi giây, đọc khoảng 1.200, 5 năm khoảng 1 TB, nên một PostgreSQL là đủ và trọng tâm là cache Redis cho redirect; mã sinh bằng sequence cộng Base62, 6 ký tự đã dư; dùng 302 nếu cần thống kê click. Với checkout, thông lượng không lớn, khó là tính đúng đắn: em chống oversell bằng câu UPDATE có điều kiện stock lớn hơn hoặc bằng số lượng, chống đơn trùng bằng Idempotency-Key có unique constraint, không gọi payment trong transaction, và xử lý webhook trùng bằng provider_txn_id unique cùng chuyển trạng thái có điều kiện. Sự kiện sau thanh toán đi qua outbox.",
+    "Em đi theo bảy bước: hỏi lại yêu cầu, ước lượng, API, data model, sơ đồ tổng thể, deep dive và trade-off. Với URL shortener, giả định 1 triệu link mỗi ngày đọc gấp 100 thì ghi chỉ khoảng 12 mỗi giây, đọc khoảng 1.200, 5 năm khoảng 1 TB, nên một PostgreSQL là đủ và trọng tâm là cache Redis cho redirect; mã sinh bằng sequence cộng Base62, 6 ký tự đã dư; dùng 302 nếu cần thống kê click. Với checkout, thông lượng không lớn, khó là tính đúng đắn: em chống oversell bằng câu UPDATE có điều kiện stock lớn hơn hoặc bằng số lượng, chống đơn trùng bằng Idempotency-Key có unique constraint, không gọi payment trong transaction, và xử lý webhook trùng bằng provider_txn_id unique cùng chuyển trạng thái có điều kiện. Provider timeout em coi là chưa biết kết quả: ghi payment attempt trước khi gọi, đặt UNKNOWN rồi đối soát, và nếu tiền tới sau khi đơn đã huỷ thì ghi nhận và hoàn tiền với khoá idempotent. Sự kiện sau thanh toán đi qua outbox.",
 };

@@ -61,7 +61,7 @@ export const starStory: Lesson = {
         "- **Result**: vừa, đo được.",
         "- **Learning**: thêm bài học.",
         "Ví dụ yếu: \"API chậm, em phát hiện N+1 nên dùng JOIN FETCH, sau đó nhanh hơn nhiều\": không bối cảnh, không cách phát hiện, không phương án khác, kết quả không đo được, không bài học.",
-        "Ví dụ mạnh: bật log SQL đếm 1 + N câu, thử JOIN FETCH, `@EntityGraph`, batch size, chọn một cách vì lý do cụ thể, viết test đếm câu SQL để lỗi không quay lại, kết quả bằng số bạn thật sự đo. JOIN FETCH, `@EntityGraph` và batch size là các cách chữa N+1 của JPA (xem bài N+1 và Lab 6). Chỉ thuộc khung và ý chính. Không có chuyện hợp câu hỏi thì nói thật và chuyển sang chuyện gần nhất.",
+        "Ví dụ mạnh nói ba thứ: **phát hiện bằng gì, vì sao chọn cách sửa này, kết quả đã đo**. Ví dụ: \"Trong lab order-service, em dùng Hibernate statistics thấy `GET /orders` với 10 đơn chạy 16 câu SQL. Em thử JOIN FETCH, `@EntityGraph` và batch size; em chọn JOIN FETCH vì danh sách chỉ cần đủ items, và còn 1 câu. Em thêm test đếm câu SQL để lỗi không quay lại.\" Chỉ nhận số đó là của mình nếu bạn đã tự đo; nếu là bài lab thì nói rõ là lab. JOIN FETCH, `@EntityGraph` và batch size là các cách chữa N+1 của JPA (xem bài N+1 và Lab 6). Chỉ thuộc khung và ý chính. Không có chuyện hợp câu hỏi thì nói thật và chuyển sang chuyện gần nhất.",
       ],
       widget: "star-critique",
       widgetTitle: "Câu trả lời này yếu ở đâu",
