@@ -526,7 +526,9 @@ search match "tai nghe"  → {"hits":{"total":{"value":1}}}`,
             "- **`_id` = khoá chính trong DB**: ghi lại là ghi đè, không sinh bản trùng.",
             "- **Version ngoài** (`version_type=external`): gửi kèm version của dòng trong DB (cột version tăng dần hoặc thời điểm cập nhật dạng số). Elasticsearch chỉ nhận nếu version mới **lớn hơn** bản đang có, event cũ đến muộn bị từ chối.",
             "- **Partition key = id sản phẩm**: các event của cùng sản phẩm vào cùng partition nên đến theo thứ tự.",
-            "- **Xoá cũng có version**: xoá bằng external version để một event cập nhật cũ đến muộn không \"hồi sinh\" tài liệu.",
+            "- **Xoá cũng có version**: xoá bằng external version để một event cập nhật cũ đến muộn không \"hồi sinh\" tài liệu. Nhưng version của tài liệu **đã xoá** chỉ được Elasticsearch giữ tạm, theo `index.gc_deletes` (mặc định 60 giây). Hết thời gian đó nó quên tài liệu từng tồn tại, và một bản cập nhật cũ đến muộn tạo lại tài liệu như mới.",
+            "- **Muốn chặn replay muộn hơn cửa sổ đó**: indexer phải tự giữ **dấu xoá** (tombstone) đủ lâu để bao trùm cửa sổ replay dài nhất (retention của topic cộng biên an toàn), ví dụ một cột `deleted_version` trong DB hoặc một bảng nhỏ, và bỏ qua mọi event có version không lớn hơn dấu xoá.",
+            "Ví dụ: xoá sản phẩm 9 với version 8; 10 phút sau Kafka replay event cập nhật version 7. Nếu chỉ dựa vào Elasticsearch (đã quá 60 giây) thì tài liệu 9 hiện lại. Nếu indexer còn dấu xoá version 8 thì version 7 bị bỏ qua và tài liệu vẫn đã xoá.",
           ],
           board: {
             title: "Một đường ghi, lan truyền qua Kafka",
@@ -548,7 +550,7 @@ PUT /products/_doc/9?version=3&version_type=external
                  is higher or equal to the one provided [3]"}
 
 GET /products/_doc/9 → {"_version":5,"_source":{"name":"v5"}}`,
-                notes: ["Indexer coi 409 do version là thành công (đã có bản mới hơn), commit offset và đi tiếp. Lỗi khác thì retry, quá số lần thì đẩy sang dead letter topic."],
+                notes: ["Đã chạy trên Elasticsearch 8.15.3 (Docker, một node): index version 6, xoá với `version=8&version_type=external`, rồi phát lại version 7. Ngay sau xoá nhận 409 `current version [8] is higher or equal to the one provided [7]`. Để thử nhanh, `index.gc_deletes` đặt 2 giây thay cho mặc định 60 giây: sau 4 giây phát lại version 7 trả `created`, tức tài liệu đã xoá được tạo lại. Mặc định 60 giây theo tài liệu của Elasticsearch, chưa đo trong bài.", "Indexer coi 409 do version là thành công (đã có bản mới hơn), commit offset và đi tiếp. Lỗi khác thì retry, quá số lần thì đẩy sang dead letter topic."],
                 takeaway: "Bản cũ đến muộn không ghi đè được bản mới",
               },
             ],

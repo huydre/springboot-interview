@@ -2,7 +2,10 @@ import type { Lesson } from "../types";
 
 // Interview lesson: RabbitMQ and an online-judge style grading system under load.
 // The ack, prefetch, retry via DLX and idempotency outputs quoted below were produced by running RabbitMQ 3.13.7 (docker image
-// rabbitmq:3-management) with the Java amqp-client 5.21.0 on JDK 21. Contest-scale design (priority, rate limit, autoscaling,
+// rabbitmq:3-management) with the Java amqp-client 5.21.0 on JDK 21. The outbox timeline SQL (claim, lease,
+// conditional DONE) ran on PostgreSQL 16.15 (postgres:16-alpine) with psql, and the mandatory/basic.return output ran on
+// the same RabbitMQ 3.13.7 image with the Python pika client. The relay and the full chain RabbitMQ + PostgreSQL together
+// were not built. Contest-scale design (priority, rate limit, autoscaling,
 // SSE) is described from general practice and was not load tested.
 export const rabbitmq: Lesson = {
   slug: "rabbitmq",
@@ -43,6 +46,9 @@ export const rabbitmq: Lesson = {
         "- **Chấm bài**: một nhóm worker lấy message từ queue, chấm, ghi kết quả, đổi trạng thái sang `DONE`.",
         "- **Xem kết quả**: client hỏi trạng thái theo id (Phần 5 nói chi tiết cách client biết kết quả).",
         "Lợi ích: API trả lời trong vài chục mili giây dù hàng đợi dài; số worker (không phải số người nộp) quyết định tốc độ chấm; worker chết thì bài vẫn nằm trong queue; thêm worker là tăng tốc. Cái giá: kết quả không có ngay, hệ thống có thêm một thành phần phải vận hành, và phải xử lý các lỗi mới (message mất, chấm hai lần). Phần còn lại của bài là xử lý đúng các lỗi đó.",
+        "**Khe hở đầu tiên: ghi DB rồi mới publish là hai việc riêng.** Ví dụ: API commit bài 42 vào database, rồi tiến trình bị kill trước khi kịp gửi message. Bài 42 nằm ở `PENDING` mãi, không worker nào biết tới nó, và broker không có lỗi nào để báo. Đảo thứ tự (publish trước, ghi DB sau) cũng hỏng: worker nhận message mà DB chưa có bài, hoặc DB ghi lỗi nên message trỏ tới bài không tồn tại.",
+        "Cách vá chuẩn là **transactional outbox**. Trong **cùng một transaction** với bài nộp, API insert thêm một dòng vào bảng `outbox` (nội dung: 'cần gửi message cho bài 42'). Commit thì có cả hai, rollback thì mất cả hai. Một **relay** (tiến trình riêng) đọc các dòng outbox chưa gửi, publish lên RabbitMQ, chờ broker xác nhận rồi mới đánh dấu dòng đó đã gửi. Relay chết giữa hai bước thì lần sau nó gửi lại, nên message có thể **trùng**: lý do thứ hai để worker phải idempotent (Phần 4). Cái giá của outbox: thêm một bảng, một relay và độ trễ nhỏ; đổi lại không còn khe mất việc.",
+        "Hãy học thuộc **bốn ranh giới** của một bài nộp, vì mỗi ranh giới là một chỗ có thể chết: (1) commit DB, (2) publish và broker confirm, (3) worker ghi kết quả vào DB, (4) worker ack. Chết ở đâu thì ai phục hồi: chết sau (1) thì relay gửi từ outbox; chết sau (2) mà chưa đánh dấu thì relay gửi lại (trùng); chết sau (3) mà chưa ack thì broker giao lại và worker thấy `DONE`; chết giữa lúc chấm thì lease hết hạn rồi worker khác chấm lại (Phần 4). Timeline đầy đủ ở thẻ cuối bảng bên dưới.",
         "Message chỉ nên chứa `submission_id`, không nhét cả source code. Code lấy từ database hoặc object storage khi chấm, vì queue không phải nơi lưu dữ liệu lâu dài và message nhỏ thì broker nhanh.",
       ],
       predict: {
@@ -76,13 +82,42 @@ export const rabbitmq: Lesson = {
             ],
             takeaway: "Queue tách tốc độ nhận bài khỏi tốc độ chấm bài",
           },
+          {
+            title: "Timeline: bốn ranh giới của một bài nộp",
+            diagram: {
+              kind: "flow",
+              steps: [
+                "(1) API: một transaction ghi submission PENDING và dòng outbox, COMMIT",
+                "(2) Relay: publish message, broker confirm, rồi đánh dấu outbox đã gửi",
+                "(3) Worker: giành quyền chấm, chấm, ghi DONE vào DB",
+                "(4) Worker: ack message",
+              ],
+              ok: ["Cả bốn bước xong", "Bài DONE, message biến khỏi queue"],
+              bad: ["Chết giữa hai ranh giới", "Mỗi chỗ có một cách phục hồi (xem timeline)"],
+            },
+            notes: [
+              "Thiết kế này không có bước nào 'một lần duy nhất': relay có thể gửi trùng, broker có thể giao trùng, nên chỗ chống trùng là câu UPDATE có điều kiện của worker.",
+              "Phần PostgreSQL của timeline (claim, lease, ghi DONE có điều kiện) đã chạy trên PostgreSQL 16.15, kết quả ở Phần 4. Cả luồng outbox, relay và worker nối với nhau chưa dựng và chưa chạy trong bài.",
+            ],
+            code: `t0  API     BEGIN; INSERT submission(42,'PENDING'); INSERT outbox(42,'chưa gửi'); COMMIT
+t1  API     bị kill. Không sao: bài 42 và dòng outbox đã nằm trong DB
+t2  Relay   đọc outbox 42, publish (mandatory) tới judge.ex, broker confirm
+t3  Relay   chết trước khi đánh dấu 'đã gửi'. Lần sau relay gửi 42 lần nữa: tin trùng
+t4  Worker A nhận 42, UPDATE giành quyền (JUDGING, lease 2 phút), bắt đầu chấm
+t5  Worker A bị kill khi đang chấm. Kết nối đứt nên message 42 chưa ack được trả về queue
+t6  Worker B nhận lại 42, lease của A còn hạn nên claim thất bại: nack, thử lại sau
+t7  Lease của A hết hạn. B nhận lại 42, claim thành công, chấm, ghi DONE
+t8  B chết trước khi ack: broker giao lại, worker C thấy DONE, chỉ ack`,
+            takeaway: "Hỏi ở mỗi ranh giới: chết ngay đây thì ai làm tiếp, và có chạy trùng được không",
+          },
         ],
-        conclusion: "**Kết luận:** đừng làm việc nặng trong request. Ghi lại, xếp hàng, trả 202, để worker làm sau.",
+        conclusion: "**Kết luận:** đừng làm việc nặng trong request. Ghi lại cùng outbox, xếp hàng, trả 202, để worker làm sau.",
       },
       takeaway: {
         lines: [
           "Chấm đồng bộ giữ thread cả vài giây nên sập khi tải dồn; queue làm đệm giữa nộp nhanh và chấm chậm.",
-          "Luồng: ghi PENDING, publish submission_id, trả 202; worker chấm rồi ghi DONE. Cái giá là kết quả đến sau và phải xử lý lỗi message.",
+          "Luồng: ghi PENDING cùng dòng outbox trong một transaction, relay publish submission_id, trả 202; worker chấm rồi ghi DONE. Cái giá là kết quả đến sau và phải xử lý lỗi message.",
+          "Ghi DB rồi publish là hai việc riêng, giữa hai việc có khe mất bài; outbox vá khe đó và đổi lại có thể gửi trùng.",
         ],
       },
       quiz: {
@@ -181,6 +216,14 @@ export const rabbitmq: Lesson = {
         "Cái giá của manual ack là **at-least-once**: một message có thể được giao **nhiều hơn một lần** (worker chấm xong nhưng chết trước khi ack). Vì thế worker phải idempotent, ta quay lại ở Phần 4.",
         "**Prefetch (QoS)** là số message tối đa chưa ack mà broker được phép đẩy cho một consumer. Mặc định, nếu không đặt, broker đẩy hết cho các consumer theo vòng tròn mà không quan tâm consumer đó có đang rảnh không. Bài chấm có độ nặng rất khác nhau (bài nhẹ 100 ms, bài nặng vài giây), nên vòng tròn có thể dồn hết bài nặng vào một worker trong khi worker kia ngồi chơi. Đặt `prefetch=1` thì worker chỉ nhận bài mới **sau khi** ack bài cũ, nên ai rảnh thì được giao tiếp.",
         "Cuối cùng, để message sống sót khi broker khởi động lại cần cả ba điều kiện: queue **durable**, message **persistent** (`deliveryMode=2`), và producer dùng **publisher confirms** để biết broker đã nhận thật. Thiếu một trong ba thì vẫn có thể mất. Đặc biệt, publish xong mà chưa có confirm thì bạn chưa biết message đã vào broker hay chưa.",
+        "Nhưng **confirm chưa chứng minh message đã vào đúng queue**. Ví dụ: API publish vào exchange `judge.ex` với routing key `judge`, nhưng quên bind queue (hoặc gõ sai routing key thành `jugde`). Exchange không tìm thấy queue nào nên bỏ message đi, và broker vẫn confirm như bình thường: confirm chỉ nói broker đã nhận và xử lý xong việc của nó, kể cả khi việc đó là vứt message. Muốn biết, publish với cờ `mandatory=true`: message không định tuyến được sẽ bị broker **trả lại** cho producer (`basic.return`, mã `NO_ROUTE`) trước khi confirm tới. Producer phải lắng nghe return này, nếu không thì vẫn mù.",
+        "Vì thế đừng gộp mọi thứ thành 'đã gửi'. Một message đi qua **năm trạng thái khác nhau**, mỗi trạng thái do một bên xác nhận:",
+        "- **Đã nhận** (broker): confirm. Mới biết broker đã nhận, chưa biết đã vào queue nào.",
+        "- **Đã định tuyến** (broker): không bị `mandatory` trả lại, nghĩa là có ít nhất một queue nhận.",
+        "- **Đã xử lý** (worker): chấm xong, kết quả nằm trong bộ nhớ của worker. Chưa bền.",
+        "- **Đã commit** (database): kết quả đã ghi vào DB và commit. Từ đây việc mới thật sự an toàn.",
+        "- **Đã ack** (broker): worker báo cho broker xoá message. Chỉ ack sau commit; ack trước thì worker chết là mất bài.",
+        "Quy tắc nối chúng: **commit DB trước, ack sau**. Chết giữa hai bước là message giao lại, và worker idempotent thấy `DONE` thì chỉ ack. Kịch bản worker chết khi đang chấm (chưa tới commit) nằm ở Phần 4.",
         "Trong Spring AMQP: prefetch mặc định của listener là 250, chế độ ack mặc định là AUTO (ack khi method listener trả về bình thường, còn ném exception thì reject kèm requeue). Hai điều này theo tài liệu, bài không chạy Spring; nhưng chúng là lý do hay gặp message lỗi bị giao lại liên tục và bài nặng bị dồn vào một worker.",
       ],
       predict: {
@@ -268,6 +311,29 @@ prefetch=1 tong 3322 ms
 durable.q  durable=true  messages=5`,
             takeaway: "Mất message cần đủ ba thứ: durable, persistent, confirm",
           },
+          {
+            title: "Confirm không chứng minh đã định tuyến: mandatory và basic.return",
+            diagram: {
+              kind: "flow",
+              steps: [
+                "Exchange judge.ex chưa có queue nào bind",
+                "Publish persistent, routing key judge",
+                "Broker confirm (ack) như bình thường",
+                "Không queue nào nhận: message bị bỏ",
+              ],
+              ok: ["mandatory=true", "Broker trả lại NO_ROUTE, producer biết"],
+              bad: ["Không mandatory", "Có confirm mà message biến mất, không lỗi"],
+            },
+            notes: [
+              "Đã chạy với RabbitMQ 3.13.7 (docker image rabbitmq:3.13-management) và thư viện Python pika, một lần chạy duy nhất, không đo thời gian.",
+              "Chỉ thí nghiệm này dùng pika; các thí nghiệm ack và retry ở trên dùng Java amqp-client. Hành vi mandatory và return thuộc giao thức AMQP nên giống nhau giữa hai thư viện.",
+              "Dòng 3 kiểm tra rằng sau khi bind queue, đúng một message (lần publish thứ ba) nằm trong judge.q: hai lần publish trước đã bị bỏ.",
+            ],
+            code: `1 mandatory=False, chua bind queue: broker confirm, message khong vao dau ca
+2 mandatory=True, chua bind queue: UnroutableError, reply_text=NO_ROUTE
+3 sau khi bind judge.q: confirm va dinh tuyen, judge.q messages = 1`,
+            takeaway: "Confirm = broker đã nhận. Muốn biết đã vào queue thì cần mandatory và nghe return",
+          },
         ],
         conclusion:
           "**Kết luận:** manual ack sau khi ghi kết quả để không mất bài; prefetch nhỏ để chia việc công bằng; durable, persistent và confirms để sống sót khi broker khởi động lại.",
@@ -285,16 +351,16 @@ durable.q  durable=true  messages=5`,
         ],
       },
       quiz: {
-        question: "Muốn một bài đã nộp không mất ngay cả khi broker khởi động lại, cần tối thiểu gì?",
+        question: "Muốn một bài đã nộp không mất ngay cả khi broker khởi động lại, producer cần tối thiểu gì (giả sử đã kiểm tra exchange và binding đúng)?",
         options: [
           "Chỉ cần đặt message persistent",
-          "Queue durable, message persistent, và producer dùng publisher confirms để biết broker đã nhận",
+          "Queue durable, message persistent, và producer dùng publisher confirms để biết broker đã nhận (thêm mandatory nếu muốn biết message có vào queue)",
           "Chỉ cần auto ack",
           "Chỉ cần prefetch=1",
         ],
         answer: 1,
         explain:
-          "Persistent mà queue không durable thì queue biến mất khi restart. Không có confirm thì producer không biết message đã tới broker hay chưa. Prefetch và ack lo chuyện khác (phân phối và worker chết).",
+          "Persistent mà queue không durable thì queue biến mất khi restart. Không có confirm thì producer không biết message đã tới broker hay chưa. Confirm vẫn có thể tới khi message bị bỏ vì không có binding (đã chạy ở thẻ cuối bảng), nên muốn bắt lỗi đó cần mandatory. Prefetch và ack lo chuyện khác (phân phối và worker chết).",
       },
     },
     {
@@ -310,8 +376,13 @@ durable.q  durable=true  messages=5`,
         "- Retry queue `judge.retry.q` không có consumer, có `x-message-ttl` (ví dụ 1000 ms) và cũng có dead-letter exchange trỏ ngược lại exchange chính. Hết TTL thì message tự quay về `judge.q`: đó chính là **delay**.",
         "- Mỗi lần chết, RabbitMQ cộng dồn header `x-death` (số lần, hàng đợi, lý do). Worker đọc số lần này để biết đang thử lần mấy. Hết giới hạn thì publish message vào **DLQ** (dead-letter queue) và ack bản gốc để người vận hành xem xét.",
         "Một số lưu ý khi làm thật: với mỗi mức delay (5 giây, 30 giây) dùng một retry queue riêng, vì TTL theo từng message có thể bị message đứng trước chặn (chỉ message ở đầu queue mới được kiểm tra hết hạn). Và trong header `x-death`, trường tên queue có kiểu `LongString` chứ không phải `String` của Java: lần đầu em so sánh bằng `equals` với một `String` nên không bao giờ khớp, số lần thử luôn là 1 và poison message lặp mãi; phải chuyển sang chuỗi trước khi so sánh.",
-        "Vì at-least-once, cùng một `submission_id` có thể tới worker **hai lần** (publisher confirm bị mất nên producer gửi lại; worker ack chậm rồi chết). Giải pháp là **worker idempotent** theo `submission_id` với máy trạng thái `PENDING` đến `JUDGING` đến `DONE`: trước khi chấm, worker **giành quyền** bằng một câu cập nhật có điều kiện, kiểu `UPDATE submission SET status='JUDGING' WHERE id=? AND status='PENDING'`. Chỉ khi số dòng bị đổi là 1 mới chấm. Bản trùng thấy trạng thái không phải PENDING thì chỉ ack rồi bỏ qua.",
-        "Một ca tinh tế: worker chết khi đang `JUDGING`. Bản giao lại sẽ thấy `JUDGING` và bỏ qua, bài kẹt mãi. Cách xử lý: ghi thêm thời điểm bắt đầu chấm và cho phép giành lại trạng thái `JUDGING` đã quá hạn (ví dụ quá 2 phút), hoặc có job quét định kỳ. Phần này là thiết kế, chưa chạy trong bài.",
+        "Vì at-least-once, cùng một `submission_id` có thể tới worker **hai lần** (relay gửi lại sau khi chết giữa publish và đánh dấu; worker chấm xong rồi chết trước khi ack). Giải pháp là **worker idempotent** theo `submission_id` với máy trạng thái `PENDING` đến `JUDGING` đến `DONE`: trước khi chấm, worker **giành quyền** bằng một câu cập nhật có điều kiện, kiểu `UPDATE submission SET status='JUDGING' WHERE id=? AND status='PENDING'`. Chỉ khi số dòng bị đổi là 1 mới chấm.",
+        "Nhưng 'bản giao lại thấy trạng thái khác PENDING thì ack rồi bỏ' **chỉ đúng khi trạng thái đó là `DONE`**. `JUDGING` chưa phải kết quả, nó chỉ nói có ai đó đã bắt đầu. Ví dụ: worker A giành bài 42 (`JUDGING`) rồi bị kill. Broker trả message 42 về queue, worker B nhận lại, thấy `JUDGING`, và nếu B ack rồi bỏ thì **không còn ai chấm bài 42**: message đã mất, DB mãi ở `JUDGING`.",
+        "Cách sửa là biến `JUDGING` thành một **lease** (quyền chấm có thời hạn). Khi giành quyền, worker ghi thêm `worker` và `lease_until = now() + 2 phút`. Điều kiện giành quyền: bài đang `PENDING`, **hoặc** đang `JUDGING` mà `lease_until` đã qua. Khi ghi kết quả cũng kèm điều kiện: `UPDATE ... SET status='DONE' WHERE id=? AND status='JUDGING' AND worker=?`, để một worker bị treo (GC, mạng) tỉnh dậy sau khi lease đã chuyển sang người khác không ghi đè được. Với bản giao lại, worker làm theo bảng này:",
+        "- Trạng thái `DONE`: ack, bỏ qua (kết quả đã commit).",
+        "- Giành quyền được (`PENDING`, hoặc `JUDGING` đã hết lease): chấm, ghi `DONE`, rồi ack.",
+        "- `JUDGING` mà lease còn hạn: có thể worker khác đang chấm thật, cũng có thể nó đã chết nhưng lease chưa hết. **Đừng ack.** Dùng `nack requeue=false` để message vào retry queue có delay và quay lại sau; lần sau lease đã hết thì giành được. Nếu chỉ ack thì bài biến mất khi worker kia chết.",
+        "Kịch bản đầy đủ: worker A chết khi đang chấm bài 42; B nhận lại ngay nhưng lease còn hạn nên nack vào retry; sau khi lease hết hạn B nhận lại, giành quyền, ghi `DONE`, ack. Đoạn SQL của kịch bản này đã chạy trên PostgreSQL 16.15 (thẻ cuối bảng bên dưới); phần nối với RabbitMQ (nack vào retry queue) đã nêu ở trên là hành vi đã chạy ở thẻ retry, còn cả chuỗi kết hợp chưa chạy cùng nhau.",
       ],
       predict: {
         question: "Một message có dữ liệu hỏng, worker nào nhận cũng ném exception. Worker nack với requeue=true. Điều gì xảy ra?",
@@ -388,18 +459,56 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
             title: "Worker idempotent theo submission_id",
             diagram: {
               kind: "flow",
-              steps: ["Nhận message submission_id", "Giành quyền: PENDING sang JUDGING (điều kiện)", "Chấm", "Ghi kết quả, JUDGING sang DONE, ack"],
-              ok: ["Giành được quyền", "Chấm thật, đúng một lần"],
-              bad: ["Trạng thái đã là JUDGING hoặc DONE", "Chỉ ack và bỏ qua, không chấm lại"],
+              steps: ["Nhận message submission_id", "Giành quyền: PENDING (hoặc JUDGING hết lease) sang JUDGING", "Chấm", "Ghi kết quả có điều kiện, DONE, rồi ack"],
+              ok: ["Giành được quyền", "Chấm thật, kết quả ghi đúng một lần"],
+              bad: ["Đã DONE: chỉ ack. JUDGING còn lease: nack vào retry", "Không ack khi chưa chắc có ai chấm"],
             },
             notes: [
               "Đã chạy: publish hai lần cùng submission s-42. Chỗ giành quyền mô phỏng bằng ConcurrentHashMap.replace(id, PENDING, JUDGING); trong hệ thống thật đó là UPDATE có điều kiện trên database.",
+              "Thí nghiệm này chỉ phủ ca bản đầu đã DONE. Ca worker chết giữa chừng ở thẻ dưới.",
             ],
             code: `[   96 ms] claim s-42 PENDING -> JUDGING, cham that
 [  106 ms] s-42 DONE
 [  111 ms] bo qua s-42: trang thai la DONE, chi ack
 [  112 ms] so lan cham that: 1`,
             takeaway: "Idempotent bằng cập nhật trạng thái có điều kiện, không bằng hy vọng",
+          },
+          {
+            title: "Worker chết khi đang chấm: lease hết hạn thì worker khác chấm lại",
+            diagram: {
+              kind: "flow",
+              steps: [
+                "A giành bài 42 (JUDGING, lease 2 giây) rồi chết",
+                "B nhận lại ngay: lease còn hạn, giành quyền thất bại (0 dòng)",
+                "Lease hết hạn: B giành quyền (1 dòng), chấm",
+                "B ghi DONE có điều kiện worker=B, rồi ack",
+              ],
+              ok: ["Bài 42 được chấm đúng một lần", "A tỉnh dậy ghi DONE: 0 dòng, bị chặn"],
+              bad: ["B ack khi thấy JUDGING", "Message mất, bài kẹt JUDGING mãi"],
+            },
+            notes: [
+              "Đã chạy trên PostgreSQL 16.15 (postgres:16-alpine, Docker), bằng psql. Lease 2 giây chỉ để thí nghiệm nhanh; hệ thống thật dùng cỡ vài phút, lớn hơn thời gian chấm dài nhất.",
+              "Đây là phần SQL của kịch bản. Chưa chạy chuỗi gồm RabbitMQ và PostgreSQL cùng nhau.",
+              "Lease quá ngắn thì worker chậm bị cướp việc (chấm hai lần, nhưng điều kiện worker=B ở lệnh ghi vẫn chặn bản cũ). Quá dài thì bài chờ lâu sau khi worker chết.",
+            ],
+            code: `-- A giành quyền (lease 2 giây) rồi chết
+UPDATE submission SET status='JUDGING', worker='A', lease_until=now()+interval '2 seconds'
+ WHERE id=42 AND (status='PENDING' OR (status='JUDGING' AND lease_until<now()));
+UPDATE 1
+-- B nhận lại ngay: lease còn hạn
+(cùng câu UPDATE, worker='B')
+UPDATE 0
+-- sau 2,5 giây, B giành lại
+UPDATE 1
+-- B ghi kết quả: chỉ khi vẫn là chủ quyền
+UPDATE submission SET status='DONE', verdict='AC' WHERE id=42 AND status='JUDGING' AND worker='B';
+UPDATE 1
+-- A tỉnh dậy, ghi muộn
+UPDATE submission SET status='DONE', verdict='WA' WHERE id=42 AND status='JUDGING' AND worker='A';
+UPDATE 0
+ id | status | worker | verdict
+ 42 | DONE   | B      | AC`,
+            takeaway: "JUDGING chỉ là lease, không phải kết quả; chỉ DONE mới cho phép bỏ qua bản giao lại",
           },
         ],
         conclusion:
@@ -413,6 +522,7 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
           { q: "Sandbox hết bộ nhớ vì máy đang quá tải, đây mới là lần thử đầu", a: "Nack requeue=false (vào retry)", why: "Lỗi tạm thời: để TTL tạo delay rồi thử lại, có thể máy đã rảnh." },
           { q: "Message không parse được thành submission_id", a: "Đẩy vào DLQ rồi ack", why: "Thử lại bao nhiêu lần cũng hỏng; đưa thẳng vào DLQ cho người vận hành xem, không tốn lượt retry." },
           { q: "Đã thử 3 lần, lần nào cũng lỗi kết nối sandbox", a: "Đẩy vào DLQ rồi ack", why: "Hết giới hạn thì cất vào DLQ và cảnh báo, đừng lặp vô hạn." },
+          { q: "Nhận lại bài 42 do giao lại, trong DB bài đang JUDGING và lease của worker khác còn hạn", a: "Nack requeue=false (vào retry)", why: "JUDGING chưa phải kết quả: nếu worker kia đã chết mà ta ack thì không còn ai chấm. Cho message quay lại sau delay, lúc đó lease đã hết hoặc bài đã DONE." },
         ],
         summary: "Kết quả hợp lệ thì ack; lỗi tạm thời thì retry có delay; lỗi vĩnh viễn hoặc hết lượt thì DLQ.",
       },
@@ -424,7 +534,8 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
         lines: [
-          "At-least-once nên có thể giao trùng; nên worker phải giành quyền bằng cập nhật có điều kiện PENDING sang JUDGING.",
+          "At-least-once nên có thể giao trùng; nên worker phải giành quyền bằng cập nhật có điều kiện (PENDING, hoặc JUDGING đã hết lease) và ghi DONE có điều kiện.",
+          "Chỉ ack bỏ qua bản giao lại khi bài đã DONE. JUDGING còn lease thì nack vào retry, đừng ack.",
           "Lỗi tạm thời: retry có delay bằng TTL và DLX; lỗi vĩnh viễn hoặc hết lượt: DLQ.",
         ],
       },
@@ -447,6 +558,7 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
       title: "Phần 5: Thiết kế cả hệ thống contest (Senior)",
       intro: [
         "Ở level senior người phỏng vấn muốn nghe cả hệ thống, không chỉ queue. Hãy đi theo luồng của một bài nộp và nêu từng quyết định cùng đánh đổi.",
+        "**Cửa vào bền vững**: API không publish thẳng sau khi commit, vì chết giữa hai việc là mất bài (Phần 1). API ghi bài `PENDING` và dòng outbox trong một transaction rồi trả 202; relay publish với `mandatory=true`, chờ confirm rồi mới đánh dấu đã gửi. Mỗi ranh giới (commit, publish, ghi kết quả, ack) có cách phục hồi riêng, và vì có thể trùng nên worker idempotent ở Phần 4 là chốt cuối.",
         "**Chia queue**: một queue chung đơn giản nhưng một contest lớn có thể nuốt hết worker và làm bài luyện tập của người khác chờ rất lâu. Có thể tách queue theo contest hoặc theo ngôn ngữ (dùng topic exchange với routing key như `submission.java.contest42`), và dùng **priority queue** (`x-max-priority`, giữ số mức nhỏ như 3) để contest đang diễn ra được chấm trước bài luyện tập. Đổi lại phải tính ngân sách worker cho từng queue, kẻo queue ưu tiên cao đói hết các queue còn lại.",
         "**Sandbox chấm bài**: code người dùng là code không tin cậy. Worker nên chạy nó trong container hoặc VM bị cô lập, giới hạn CPU, bộ nhớ, thời gian, số process, và **không có mạng**, filesystem chỉ đọc ngoài thư mục tạm. Lỗi ở đây (OOM, timeout của sandbox) là lỗi hạ tầng và đi đường retry; còn code vượt thời gian cho phép là verdict Time Limit Exceeded, ghi DONE.",
         "**Giới hạn tốc độ nộp**: không để một người nộp liên tục làm đầy queue. Giới hạn theo người dùng và theo bài, ví dụ một bài mỗi 10 giây, bằng token bucket đặt ở API gateway hoặc Redis; quá hạn mức thì trả 429. Đây là biện pháp bảo vệ trước khi tới queue, không thay cho việc queue tự chịu tải.",
@@ -469,7 +581,7 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
               kind: "flow",
               steps: [
                 "Rate limit: 429 nếu nộp quá nhanh",
-                "API ghi PENDING, publish (có confirm), trả 202",
+                "API ghi PENDING và outbox (một transaction), trả 202; relay publish mandatory, chờ confirm",
                 "Topic exchange: queue theo contest, priority",
                 "Worker (prefetch nhỏ) giành quyền, chạy trong sandbox",
               ],
@@ -538,7 +650,7 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
     },
   ],
   modelAnswer:
-    "Em không chấm trong request. API nộp bài ghi submission trạng thái PENDING, publish submission_id vào RabbitMQ rồi trả 202, còn các worker chấm sau, nên cuối giờ nộp dồn thì queue làm đệm và em chỉ cần thêm worker. Producer gửi vào exchange, nhiều worker cùng nghe một queue nên mỗi bài chỉ tới một worker. Worker ack thủ công sau khi ghi kết quả, nên worker chết thì bài trả về queue và giao lại; em đã chạy thử, auto ack thì mất cả ba bài, manual ack thì giao lại đủ. Em đặt prefetch bằng 1 để chia theo ai rảnh: lúc thử với bài nặng nhẹ xen kẽ, không đặt thì mất 5 giây, đặt 1 thì 3,3 giây. Queue durable, message persistent và publisher confirms để không mất bài khi broker khởi động lại. Lỗi tạm thời thì nack requeue=false vào retry queue có TTL rồi dead-letter quay lại, giới hạn ba lần, hết lượt thì vào DLQ để người vận hành xem. Vì at-least-once nên worker idempotent: giành quyền bằng UPDATE có điều kiện PENDING sang JUDGING theo submission_id, bản trùng chỉ ack. Cả hệ thống có rate limit ở cửa vào, queue theo contest có priority, sandbox cô lập, scale worker theo độ dài queue, và client dùng polling hoặc SSE để biết kết quả. Em chọn RabbitMQ vì đây là task queue; Kafka em dùng khi cần phát sự kiện để nhiều bên đọc lại.",
+    "Em không chấm trong request. API nộp bài ghi submission trạng thái PENDING cùng một dòng outbox trong một transaction rồi trả 202, một relay publish submission_id vào RabbitMQ, còn các worker chấm sau, nên cuối giờ nộp dồn thì queue làm đệm và em chỉ cần thêm worker. Producer gửi vào exchange, nhiều worker cùng nghe một queue nên mỗi bài chỉ tới một worker. Worker commit kết quả vào DB rồi mới ack thủ công, nên worker chết thì bài trả về queue và giao lại; em đã chạy thử, auto ack thì mất cả ba bài, manual ack thì giao lại đủ. Em đặt prefetch bằng 1 để chia theo ai rảnh: lúc thử với bài nặng nhẹ xen kẽ, không đặt thì mất 5 giây, đặt 1 thì 3,3 giây. Queue durable, message persistent và publisher confirms để không mất bài khi broker khởi động lại; em bật mandatory vì confirm vẫn tới cả khi message không có queue nhận. Lỗi tạm thời thì nack requeue=false vào retry queue có TTL rồi dead-letter quay lại, giới hạn ba lần, hết lượt thì vào DLQ để người vận hành xem. Vì at-least-once nên worker idempotent: giành quyền bằng UPDATE có điều kiện theo submission_id, PENDING sang JUDGING kèm lease; bản giao lại chỉ ack khi bài đã DONE, còn JUDGING mà lease chưa hết thì nack vào retry, để worker chết giữa lúc chấm thì worker khác chấm lại sau khi lease hết hạn. Cả hệ thống có rate limit ở cửa vào, queue theo contest có priority, sandbox cô lập, scale worker theo độ dài queue, và client dùng polling hoặc SSE để biết kết quả. Em chọn RabbitMQ vì đây là task queue; Kafka em dùng khi cần phát sự kiện để nhiều bên đọc lại.",
   cards: [
     { q: "Vì sao chấm bài không nên làm đồng bộ trong request?", a: "Chấm tốn vài giây và dồn cục cuối giờ; giữ thread nên sập server. Dùng queue: ghi PENDING, publish id, trả 202, worker chấm sau." },
     { q: "Producer, exchange, queue, binding, consumer là gì?", a: "Producer gửi vào exchange; exchange theo binding đẩy vào queue; consumer lấy từ queue. Exchange không lưu, queue mới lưu." },
@@ -546,10 +658,11 @@ ch.queueBind("judge.dlq", "judge.dlx", "dead");`,
     { q: "Competing consumers là gì?", a: "Nhiều consumer cùng nghe một queue, mỗi message chỉ tới một consumer, nên thêm worker là tăng sức chấm." },
     { q: "Auto ack khác manual ack thế nào?", a: "Auto ack: coi là xong ngay khi giao, consumer chết thì mất. Manual ack: ack sau khi xử lý xong; chưa ack mà đứt kết nối thì message được giao lại (redelivered=true)." },
     { q: "Prefetch để làm gì?", a: "Giới hạn số message chưa ack cho một consumer. Prefetch nhỏ (1) chia việc theo ai rảnh, tránh dồn bài nặng vào một worker." },
-    { q: "Muốn message sống sót khi broker khởi động lại cần gì?", a: "Queue durable, message persistent và publisher confirms để biết broker đã nhận." },
+    { q: "Muốn message sống sót khi broker khởi động lại cần gì?", a: "Queue durable, message persistent và publisher confirms để biết broker đã nhận. Confirm không chứng minh đã vào queue: thêm mandatory để nghe return khi không định tuyến được." },
     { q: "Vì sao requeue=true không phải cách retry tốt?", a: "Message về đầu queue ngay, không delay, không đếm; poison message tạo vòng lặp nóng vô tận." },
     { q: "Retry có delay làm thế nào?", a: "Nack requeue=false, DLX đưa vào retry queue có TTL và không consumer, hết TTL dead-letter quay lại queue chính; đếm bằng x-death, hết lượt vào DLQ." },
-    { q: "Worker idempotent theo submission_id là gì?", a: "Giành quyền bằng UPDATE có điều kiện PENDING sang JUDGING; chỉ khi đổi được mới chấm, bản trùng thấy trạng thái khác thì chỉ ack." },
+    { q: "Worker idempotent theo submission_id là gì?", a: "Giành quyền bằng UPDATE có điều kiện (PENDING, hoặc JUDGING đã hết lease); chỉ khi đổi được mới chấm. Bản giao lại thấy DONE thì ack; thấy JUDGING còn lease thì nack vào retry, không ack." },
+    { q: "Ghi DB rồi publish có an toàn không?", a: "Không: chết giữa hai việc thì mất bài. Dùng outbox: ghi bài và dòng outbox trong một transaction, relay publish rồi đánh dấu, chấp nhận tin có thể trùng." },
     { q: "Hàng đợi dài cuối contest xử lý thế nào?", a: "Scale worker theo số message ready và thời gian chờ ước tính, có trần theo tài nguyên sandbox; rate limit ở cửa vào; cảnh báo khi DLQ khác 0." },
     { q: "RabbitMQ hay Kafka cho hàng đợi chấm bài?", a: "RabbitMQ: task queue với ack từng message, prefetch, priority, retry có delay. Kafka: log cho nhiều bên đọc lại và replay." },
   ],

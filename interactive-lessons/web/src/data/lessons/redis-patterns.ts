@@ -38,7 +38,7 @@ export const redisPatterns: Lesson = {
       senior: true,
       title: "Khoá phân tán: SET NX PX và mở khoá an toàn",
       intro: [
-        "Khoá phân tán bảo đảm **chỉ một tiến trình** (trên nhiều server) làm một việc tại một thời điểm. Cách chuẩn: `SET key token NX PX ttl`, trong đó **token** là giá trị duy nhất của người giữ khoá.",
+        "Khoá phân tán giúp **chỉ một tiến trình** (trên nhiều server) làm một việc tại một thời điểm, trong thời hạn (lease) của khoá. Giữ khoá chưa chắc còn quyền ghi: khoá hết hạn mà tiến trình cũ chưa biết thì có hai người cùng nghĩ mình giữ khoá (xem phần fencing bên dưới). Cách lấy khoá chuẩn: `SET key token NX PX ttl`, trong đó **token** là giá trị duy nhất của người giữ khoá.",
         "Hai điểm sống còn:",
         "- **Có thời hạn**: để khoá không treo mãi khi tiến trình chết.",
         "- **Chỉ người giữ mới được mở**: nhờ so token.",
@@ -115,6 +115,8 @@ EVAL "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]
       ],
       after: [
         "Thời hạn phải lớn hơn thời gian làm việc. Việc có thể lâu thì cần gia hạn (watchdog, như Redisson). Cần mạnh hơn thì dùng khoá của database hoặc ZooKeeper.",
+        "**Giữ lease khác với còn quyền ghi.** So token chỉ giúp A không xoá nhầm khoá của B; nó không ngăn A, vừa tỉnh dậy sau một cú treo, ghi dữ liệu. Cách chặn là **fencing token**: mỗi lần lấy khoá ta nhận một số tăng dần, gửi kèm mọi lệnh ghi, và **kho dữ liệu từ chối số nhỏ hơn số đã thấy**. Ví dụ: A lấy khoá với số 12 rồi bị treo (GC); khoá hết hạn; B lấy số 13 và ghi xong. A tỉnh dậy, ghi với số 12: DB từ chối vì đã thấy 13.",
+        "Đã chạy: Redis 7.4.11, mỗi lần lấy khoá được `INCR fence:order1` (cho số 1 rồi 2; con số 12 và 13 trong ví dụ là tự đặt để dễ đọc). PostgreSQL 16.15: `UPDATE orders SET status='A-wrote', fence=12 WHERE id=1 AND fence < 12` sau khi hàng đã có `fence=13` ra `UPDATE 0`, hàng vẫn là `B-wrote`. Hai việc `INCR` và `SET NX` là hai lệnh riêng nên chưa bảo đảm số luôn tăng đúng theo thứ tự lấy khoá; ví dụ chỉ minh họa nguyên lý chặn ở phía kho dữ liệu.",
       ],
       takeaway: {
         lines: [
@@ -124,7 +126,7 @@ EVAL "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]
       },
       trap: {
         title: "Khoá phân tán không phải bảo đảm tuyệt đối",
-        text: "Tiến trình bị tạm dừng lâu (GC, mạng) khi khoá đã hết hạn vẫn có thể tiếp tục làm việc cùng lúc với người giữ khoá mới. Vì vậy thao tác cuối cùng nên **idempotent** hoặc có token kiểm tra (fencing) ở phía lưu trữ.",
+        text: "Tiến trình bị tạm dừng lâu (GC, mạng) khi khoá đã hết hạn vẫn có thể tiếp tục làm việc cùng lúc với người giữ khoá mới. Khi lease hết hạn, kho dữ liệu phải từ chối lệnh ghi của người giữ khoá cũ: gửi fencing token kèm lệnh ghi và so số ở phía lưu trữ, hoặc làm thao tác cuối **idempotent**.",
       },
       quiz: {
         question: "Vì sao mở khoá cần Lua kiểm tra token thay vì `DEL` thẳng?",

@@ -7,6 +7,8 @@ import { ask, bad, ok, way } from "./pattern-kit";
 // auto.offset.reset, --reset-offsets and --describe ran with the CLI tools in the apache/kafka:3.9.1 Docker image.
 // Manual ack, nack and the poison-pill runs used a standalone KafkaMessageListenerContainer (Spring Kafka 3.3.16, no Boot) against that broker.
 // "Why Kafka is fast" and async send() are described, not measured.
+// The no-commit re-read check (earliest vs latest) ran with kafka-console-consumer.sh in apache/kafka:3.9.1. The processed_event SQL
+// (UNIQUE error in a failed transaction vs ON CONFLICT DO NOTHING) ran on PostgreSQL 16.15 with psql; no Kafka consumer was wired to it.
 // Retention, compaction and transactions are described from the Kafka docs, not run.
 export const kafka: Lesson = {
   slug: "kafka",
@@ -379,15 +381,15 @@ kafka-consumer-groups.sh ... --reset-offsets --to-earliest --execute
         "Spring Kafka tắt auto commit của client và tự commit theo `AckMode`, tức chế độ quyết định khi nào commit (mặc định `BATCH`: commit sau khi listener xử lý xong cả lô vừa poll). Vì commit xảy ra **sau khi listener trả về**, nếu listener đẩy việc sang thread pool rồi trả về ngay thì offset được commit khi việc thật chưa xong. Crash lúc đó là mất message.",
       ],
       predict: {
-        question: "Group `billing`, `enable.auto.commit=false`. Vòng 1 xử lý 20 message nhưng **không commit** rồi đóng consumer. Vòng 2, cùng group, nhận bao nhiêu message?",
-        options: ["0, vì đã xử lý rồi", "Đủ 20, vì offset chưa được commit", "10", "Chỉ message cuối"],
+        question: "Topic có sẵn 20 message cũ. Group `billing` (mới, chưa từng commit), `enable.auto.commit=false`, `auto.offset.reset=earliest`. Vòng 1 xử lý 20 message nhưng **không commit** rồi đóng consumer. Vòng 2, cùng group và cùng cấu hình, nhận bao nhiêu message?",
+        options: ["0, vì đã xử lý rồi", "Đủ 20: chưa có committed offset nên `earliest` đưa consumer về đầu log", "10", "Chỉ message cuối"],
         answer: 1,
-        explain: "Kafka chỉ biết group đã đọc tới đâu qua committed offset. Chưa commit thì vòng 2 đọc lại từ đầu.",
+        explain: "Đã chạy: Kafka 3.9.1, vòng nào cũng nhận 20. Kafka chỉ biết group đã đọc tới đâu qua committed offset; chưa có thì `auto.offset.reset` quyết định điểm bắt đầu. Cùng thí nghiệm với `auto.offset.reset=latest` thì cả hai vòng nhận 0, vì consumer bắt đầu ở cuối log. Nếu group đã có committed offset thì cấu hình này bị bỏ qua và consumer đọc tiếp từ offset đó.",
       },
       widget: "delivery-semantics",
       widgetTitle: "Crash giữa xử lý và commit",
       after: [
-        "Thử nghiệm: group `billing`, `enable.auto.commit=false`. Vòng 1 xử lý 20 message nhưng không commit rồi đóng consumer. Vòng 2, cùng group, nhận lại đủ 20 message vì offset chưa được commit. Consumer idempotent (cách làm ở Phần 5) bỏ qua cả 20 vì đã thấy rồi, nên bảng `processed_event` vẫn đúng 20 dòng.",
+        "Thử nghiệm đã chạy trên Kafka 3.9.1 (image `apache/kafka:3.9.1`, `kafka-console-consumer.sh`, topic 1 partition có sẵn 20 message): `enable.auto.commit=false`, hai vòng liên tiếp cùng group, không vòng nào commit. Với `auto.offset.reset=earliest` mỗi vòng nhận đủ 20 message; với `latest` mỗi vòng nhận 0. `--describe` của group `earliest` sau đó không có dòng offset nào, tức chưa từng có committed offset. Kết luận: 'chưa commit' không tự có nghĩa là 'đọc lại từ đầu'; điểm bắt đầu do `auto.offset.reset` chọn, và chỉ khi group chưa có offset. Consumer idempotent (cách làm ở Phần 5) bỏ qua các message đã thấy, nên bảng `processed_event` không bị ghi trùng. Nhớ các ranh giới của một message: **xử lý và commit DB, rồi commit offset**; crash giữa hai bước là giao lại; Phần 5 vẽ timeline đầy đủ.",
       ],
       takeaway: {
         lines: ["Commit trước thì có thể mất. Xử lý trước thì có thể trùng, nên consumer phải idempotent."],
@@ -635,7 +637,8 @@ producer.commitTransaction();`,
           title: "Consumer idempotent",
           intro: [
             "Phần 4 cho thấy at-least-once nghĩa là một message có thể được giao lại. Consumer **idempotent** là consumer xử lý cùng một message hai lần mà kết quả vẫn như một lần.",
-            "Cách làm: producer sinh một `eventId` duy nhất cho mỗi event. Consumer insert `eventId` (PRIMARY KEY) vào bảng `processed_event` **cùng transaction** với thay đổi nghiệp vụ. Insert bị trùng khoá nghĩa là đã xử lý rồi, bỏ qua. Cùng transaction để không có chuyện ghi nghiệp vụ xong mà chưa ghi `eventId`, hoặc ngược lại.",
+            "Cách làm: producer sinh một `eventId` duy nhất cho mỗi event. Consumer ghi `eventId` (PRIMARY KEY) vào bảng `processed_event` **cùng transaction** với thay đổi nghiệp vụ. Nếu `eventId` đã có thì đã xử lý rồi, bỏ qua. Cùng transaction để không có chuyện ghi nghiệp vụ xong mà chưa ghi `eventId`, hoặc ngược lại.",
+            "**Cẩn thận trên PostgreSQL:** đừng `INSERT` thường, bắt lỗi trùng khoá (UNIQUE violation) rồi viết tiếp trong cùng transaction. Ví dụ: `INSERT` event `e1` bị trùng, code Java bắt `DuplicateKeyException` cho qua, rồi `INSERT` vào bảng `payment`. PostgreSQL đã đánh dấu transaction là lỗi (`current transaction is aborted, commands ignored until end of transaction block`), nên lệnh `payment` bị từ chối, và `COMMIT` thực chất là `ROLLBACK`. Cách đúng là `INSERT ... ON CONFLICT DO NOTHING`: câu lệnh **không ném lỗi** khi trùng, chỉ báo số dòng bị ghi (1 là mới, 0 là trùng). Nếu 0 thì commit và bỏ qua; nếu 1 thì ghi nghiệp vụ rồi commit, tất cả trong một transaction. Kafka chỉ commit offset **sau** khi transaction DB đã commit.",
             "Đừng SELECT xem có chưa rồi mới INSERT: hai consumer cùng SELECT thấy chưa có, rồi cả hai cùng xử lý. Khoá chính thì database chặn giúp bạn.",
             "Đừng dùng offset làm id: một message bị ứng dụng gửi lại sẽ có **offset mới**, nên so offset không phát hiện được bản trùng. `eventId` đi theo nội dung event nên bản gửi lại vẫn mang id cũ.",
             "Cách khác khi nghiệp vụ có trạng thái: `UPDATE ... WHERE status = 'CREATED'`. Lần chạy thứ hai thấy status đã đổi nên cập nhật 0 dòng, thành không làm gì.",
@@ -652,13 +655,16 @@ producer.commitTransaction();`,
                   kind: "flow",
                   steps: ["Message có eventId", "INSERT eventId (PK)", "Ghi thay đổi nghiệp vụ"],
                   ok: ["Insert được", "COMMIT cả hai"],
-                  bad: ["Trùng khoá", "Đã xử lý, bỏ qua"],
+                  bad: ["Trùng (ON CONFLICT ghi 0 dòng)", "Đã xử lý, bỏ qua"],
                 },
-                notes: ["Cùng transaction để không có chuyện ghi nghiệp vụ mà chưa ghi `eventId`, hoặc ngược lại."],
-                code: `INSERT INTO processed_event(event_id) VALUES (?);
--- trùng khoá: bỏ qua message
--- rồi ghi thay đổi nghiệp vụ, cùng transaction`,
-                takeaway: "Lần giao lại đụng trùng khoá nên không xử lý lần hai",
+                notes: ["Cùng transaction để không có chuyện ghi nghiệp vụ mà chưa ghi `eventId`, hoặc ngược lại.", "Đã chạy trên PostgreSQL 16.15: `ON CONFLICT DO NOTHING` lần đầu ra `INSERT 0 1`, lần trùng ra `INSERT 0 0` và transaction vẫn commit được (thẻ cuối bảng)."],
+                code: `BEGIN;
+INSERT INTO processed_event(event_id) VALUES (?) ON CONFLICT DO NOTHING;
+-- số dòng ghi = 0: đã xử lý rồi, COMMIT và bỏ qua
+-- số dòng ghi = 1: ghi thay đổi nghiệp vụ, rồi
+COMMIT;
+-- chỉ sau COMMIT mới commit offset của Kafka`,
+                takeaway: "Lần giao lại ghi 0 dòng nên không xử lý lần hai, và transaction không bị hỏng",
               },
               {
                 title: "Dùng id nào",
@@ -673,12 +679,44 @@ producer.commitTransaction();`,
                 notes: ["Bản gửi lại có offset mới nhưng `eventId` cũ.", "SELECT rồi INSERT: hai consumer cùng thấy chưa có."],
                 takeaway: "Để database chặn bản trùng, đừng tự kiểm tra",
               },
+              {
+                title: "Hai cách xử lý trùng khoá trên PostgreSQL, và timeline crash",
+                diagram: {
+                  kind: "flow",
+                  steps: [
+                    "Poll event e1 (offset 5)",
+                    "BEGIN; INSERT processed_event ON CONFLICT DO NOTHING",
+                    "Ghi nghiệp vụ; COMMIT DB",
+                    "Commit offset 6 lên Kafka",
+                  ],
+                  ok: ["Crash sau COMMIT DB, trước commit offset", "Giao lại e1: ON CONFLICT ghi 0 dòng, bỏ qua, commit offset"],
+                  bad: ["Crash trước COMMIT DB", "Rollback cả hai: giao lại và xử lý đúng một lần"],
+                },
+                notes: [
+                  "Đã chạy trên PostgreSQL 16.15 (postgres:16-alpine, Docker, psql). Chưa chạy một consumer Kafka thật ghi vào PostgreSQL; thí nghiệm chỉ phủ phần SQL.",
+                  "Ca A: INSERT thường bị trùng rồi vẫn cố ghi nghiệp vụ trong cùng transaction thì hỏng. Ca B: ON CONFLICT DO NOTHING chạy đúng. Ca C: crash trước COMMIT thì marker và nghiệp vụ cùng mất, nên message được xử lý lại từ đầu.",
+                ],
+                code: `A) INSERT thường, trùng khoá, rồi ghi tiếp trong cùng transaction
+ERROR:  duplicate key value violates unique constraint "processed_event_pkey"
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK            -- lệnh COMMIT hoá ra là ROLLBACK
+payments_after_a = 0
+
+B) ON CONFLICT DO NOTHING
+lần đầu e2:   INSERT 0 1 ... ghi nghiệp vụ ... COMMIT
+lần trùng e2: INSERT 0 0 ... COMMIT       -- bỏ qua, transaction vẫn tốt
+payment: chỉ một dòng e2
+
+C) crash (ROLLBACK) trước COMMIT
+marker = 0, payment = 0   -- không dòng nào được giữ lại`,
+                takeaway: "Trùng khoá không được làm hỏng transaction: dùng ON CONFLICT và commit DB trước offset",
+              },
             ],
             conclusion: "**Kết luận:** at-least-once cộng consumer idempotent cho kết quả như xử lý đúng một lần.",
           },
           takeaway: {
             title: "Chuỗi nhân quả cần nhớ",
-            lines: ["Insert `eventId` (PRIMARY KEY) cùng transaction với nghiệp vụ → lần giao lại đụng trùng khoá → bỏ qua, kết quả vẫn như xử lý một lần."],
+            lines: ["`INSERT eventId ... ON CONFLICT DO NOTHING` cùng transaction với nghiệp vụ → lần giao lại ghi 0 dòng → bỏ qua, kết quả vẫn như xử lý một lần. Commit DB trước, commit offset sau."],
           },
           quiz: {
             question: "Đã bật idempotent producer, sao consumer vẫn phải idempotent?",

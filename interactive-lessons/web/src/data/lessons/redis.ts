@@ -438,7 +438,7 @@ RedisCacheManager cacheManager(RedisConnectionFactory cf) {
       scene: "incidents",
       intro: [
         "Cache đúng rồi vẫn có thể sập theo ba kiểu, mỗi kiểu một nguyên nhân và một cách chặn:",
-        "- **Penetration**. Nguyên nhân: liên tục query key không tồn tại (id bịa), cache không bao giờ có nên mọi request đâm DB. Cách chặn: cache cả giá trị rỗng với TTL ngắn; validate input; hoặc **Bloom filter** (cấu trúc dữ liệu nhỏ trả lời nhanh \"chắc chắn không có\" hoặc \"có thể có\"), để loại id không tồn tại trước khi tới DB.",
+        "- **Penetration**. Nguyên nhân: liên tục query key không tồn tại (id bịa), cache không bao giờ có nên mọi request đâm DB. Cách chặn: cache cả giá trị rỗng với TTL ngắn; validate input; hoặc **Bloom filter** (cấu trúc dữ liệu nhỏ trả lời nhanh \"chắc chắn chưa được thêm vào\" hoặc \"có thể có\"; chỉ đáng tin khi đã nạp đủ mọi id có thật), để loại id không tồn tại trước khi tới DB.",
         "- **Stampede**. Nguyên nhân: một key rất nóng hết hạn, hàng nghìn request cùng miss và cùng load DB. Cách chặn: **single-flight** (chỉ một request load, các request khác chờ dùng chung kết quả của nó), hoặc refresh key trước khi hết hạn.",
         "- **Avalanche**. Nguyên nhân: nhiều key hết hạn cùng lúc, hoặc Redis sập. Cách chặn: TTL cộng **jitter** (một khoảng ngẫu nhiên) để các key không hết hạn cùng lúc; Redis có replica; **circuit breaker** (ngắt tạm lời gọi tới hệ thống đang lỗi để không dồn thêm tải).",
         "Redis sập thì `@Cacheable` ném exception lên request. `CacheErrorHandler` cho phép bỏ qua lỗi cache, nhưng khi đó hết tải dồn vào DB.",
@@ -588,6 +588,7 @@ if (v == null) {
             "- Đã chạy 5 key: `TTL` ra `646, 642, 643, 695, 613`.",
             "**Penetration: Bloom filter**. Bloom filter là một mảng bit cộng vài hàm băm. Thêm một id là bật vài bit; hỏi một id thì xem các bit đó có bật hết không. Với Redisson: `RBloomFilter<Long> f = redisson.getBloomFilter(\"bf:product\"); f.tryInit(10_000, 0.01);` rồi `f.add(id)` cho mọi id có thật, và chặn request khi `!f.contains(id)`.",
             "- **Không có false negative**: đã chạy, thêm id 1 tới 10000, cả 10000 id đều được báo là có.",
+            "- **Âm tính chỉ đáng tin khi filter đã chứa đủ mọi id hiện có.** Ví dụ: sản phẩm 42 vừa lưu vào DB nhưng job nạp Bloom filter chưa thêm nó; `contains(42)` trả `false`, và nếu bạn chặn luôn thì khách thấy 'không có sản phẩm' dù DB có. Vì vậy phải nạp sẵn mọi id có thật **trước khi** bật chặn (khởi động hoặc dựng lại filter), và mỗi khi tạo mới phải `add(id)` **trước hoặc cùng lúc** với lúc sản phẩm hiện ra. Khi chưa chắc filter đã đồng bộ (đang dựng lại, vừa tạo), đừng tin kết quả âm tính: vẫn hỏi DB. Đoạn này là thiết kế, chưa chạy.",
             "- **Có false positive**: hỏi 100000 id chưa từng thêm, 1260 id (1,26%) bị báo nhầm là có, sát mức 1% đã đặt. Các id đó vẫn rơi xuống cache và DB, nên vẫn giữ cache giá trị rỗng TTL ngắn.",
             "- **Không xoá được phần tử**: một bit có thể thuộc nhiều id. Interface `RBloomFilter` của Redisson 4.8.0 không có method xoá phần tử (chỉ có `removeListener`). Xoá sản phẩm nhiều thì định kỳ dựng lại filter.",
             "- Kích thước: Redisson tính ra 95850 bit (khoảng 12 KB) và 7 hàm băm cho 10000 phần tử với 1% sai, rất nhỏ so với cache 10000 key.",
@@ -596,7 +597,7 @@ if (v == null) {
             title: "Chuỗi nhân quả cần nhớ",
             lines: [
               "Miss → lấy khoá → **đọc lại cache** → vẫn miss mới gọi DB → ghi cache → mở khoá. Thiếu bước đọc lại thì khoá chỉ làm chậm.",
-              "Avalanche: TTL cộng jitter. Penetration: Bloom filter chặn id chắc chắn không có, cộng cache rỗng TTL ngắn cho phần lọt qua.",
+              "Avalanche: TTL cộng jitter. Penetration: Bloom filter chỉ được chặn khi đã nạp đủ mọi id hiện có (id vừa tạo mà chưa add thì vẫn phải hỏi DB), cộng cache rỗng TTL ngắn cho phần lọt qua.",
             ],
           },
           trap: {
@@ -606,13 +607,13 @@ if (v == null) {
           quiz: {
             question: "Bloom filter báo `contains(id) = false`. Kết luận nào đúng?",
             options: [
-              "Id có thể tồn tại, nên vẫn hỏi DB",
-              "Id chắc chắn chưa từng được thêm vào filter, có thể chặn luôn không hỏi DB",
+              "Id chắc chắn không có trong DB, chặn luôn mọi lúc",
+              "Id chưa từng được thêm vào filter; chỉ khi filter đã chứa đủ mọi id hiện có thì mới được chặn luôn, còn nếu filter có thể chưa đồng bộ (sản phẩm vừa tạo, đang dựng lại) thì vẫn hỏi DB",
               "Id đã bị xoá khỏi filter",
               "Filter đầy, cần dựng lại",
             ],
             answer: 1,
-            explain: "Bloom filter không có false negative: đã chạy, 10000 id đã thêm đều được báo có. Chỉ câu trả lời \"có\" mới có thể sai (1,26% trong thử nghiệm).",
+            explain: "Bloom filter không có false negative với những id đã được add: đã chạy, 10000 id đã thêm đều được báo có. Nhưng 'chưa add' khác 'không có trong DB': sản phẩm 42 vừa lưu mà chưa kịp add thì `contains(42)` vẫn là false. Chỉ câu trả lời \"có\" mới có thể sai theo kiểu false positive (1,26% trong thử nghiệm).",
           },
         },
       ],
@@ -639,5 +640,5 @@ if (v == null) {
     },
   ],
   modelAnswer:
-    "Em dùng cache-aside qua @Cacheable cho dữ liệu đọc nhiều ghi ít, cache DTO chứ không cache entity, serializer JSON, và luôn đặt TTL vì em đã thấy mặc định là không hết hạn. Khi ghi em update DB trước rồi xoá cache bằng @CacheEvict, vì xoá idempotent còn set cache có thể lệch thứ tự. @Cacheable chạy bằng proxy nên gọi this.method() là bỏ qua cache, em đã đo số lần đọc DB tăng dù key đang có. Ba sự cố: penetration em cache giá trị rỗng TTL ngắn hoặc Bloom filter; stampede em làm single-flight, và em biết sync = true với RedisCacheManager mặc định không chặn được, em đo 50 request vẫn 50 lần load; avalanche em thêm jitter vào TTL. Dữ liệu gần như bất biến em có thể dùng Caffeine, dữ liệu dùng chung giữa nhiều instance thì Redis.",
+    "Em dùng cache-aside qua @Cacheable cho dữ liệu đọc nhiều ghi ít, cache DTO chứ không cache entity, serializer JSON, và luôn đặt TTL vì em đã thấy mặc định là không hết hạn. Khi ghi em update DB trước rồi xoá cache bằng @CacheEvict, vì xoá idempotent còn set cache có thể lệch thứ tự. @Cacheable chạy bằng proxy nên gọi this.method() là bỏ qua cache, em đã đo số lần đọc DB tăng dù key đang có. Ba sự cố: penetration em cache giá trị rỗng TTL ngắn hoặc Bloom filter đã nạp đủ id có thật (chưa nạp xong thì không tin kết quả âm tính); stampede em làm single-flight, và em biết sync = true với RedisCacheManager mặc định không chặn được, em đo 50 request vẫn 50 lần load; avalanche em thêm jitter vào TTL. Dữ liệu gần như bất biến em có thể dùng Caffeine, dữ liệu dùng chung giữa nhiều instance thì Redis.",
 };

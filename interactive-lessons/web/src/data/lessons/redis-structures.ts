@@ -3,6 +3,7 @@ import type { Lesson, Scene } from "../types";
 import { ask, bad, ok, way } from "./pattern-kit";
 
 // Every command and output below was run against Redis 8.6.2 on a private instance (port 6399); the GET+SET race used 4 concurrent clients.
+// Exception: the stream worker-crash and XAUTOCLAIM check ran separately on Redis 7.4.11 (redis:7-alpine, redis-cli).
 // The big-key DEL vs UNLINK timing used two 2,000,000-field hashes on a local Redis 8.6.2 with persistence off.
 export const redisStructures: Lesson = {
   slug: "redis-structures",
@@ -325,12 +326,15 @@ XREADGROUP GROUP workers w1 COUNT 1 STREAMS orders >
 XACK orders workers <id>`,
           [
             ask("Chưa có ai đang nghe", ok("Đã chạy: `XADD` lưu lại, `XLEN orders` ra `2`. Worker đến sau vẫn đọc được.")),
-            ask("Worker xử lý xong hay chưa", ok("Đã chạy: sau `XREADGROUP`, `XPENDING` ra `1` thông điệp chưa xác nhận. Sau `XACK` còn `0`. Worker chết giữa chừng thì thông điệp vẫn ở trạng thái pending để xử lý lại.")),
+            ask("Worker xử lý xong hay chưa", ok("Đã chạy: sau `XREADGROUP`, `XPENDING` ra `1` thông điệp chưa xác nhận. Sau `XACK` còn `0`. Worker chết giữa chừng thì thông điệp vẫn nằm ở trạng thái pending (chưa xong) trong nhóm.")),
+            ask("Worker w1 nhận đơn 7 rồi tắt; w2 đọc `>`", bad("Đã chạy (Redis 7.4): `XREADGROUP ... w2 ... >` trả rỗng. Dấu `>` chỉ đưa thông điệp **mới** chưa giao cho ai; đơn 7 đã giao cho w1 nên vẫn pending dưới tên w1 và không tự chuyển sang w2.")),
+            ask("w2 dùng `XAUTOCLAIM` sau khi đơn 7 nhàn rỗi đủ lâu", ok("Đã chạy: `XAUTOCLAIM orders workers w2 60000 0` (min-idle 60 giây, mới 2 giây) ra rỗng; `XAUTOCLAIM ... w2 1000 0` (min-idle 1 giây) giao đơn 7 cho w2. w2 lưu kết quả đơn 7 rồi `XACK` ra `1`, `XPENDING` về `0`.")),
           ],
           "Có lưu, có chia việc theo nhóm, có xác nhận.",
         ),
       ],
       after: [
+        "**Pending không tự chuyển sang worker khác.** Muốn việc của worker đã chết được làm tiếp, một worker khác phải **nhận lại** thông điệp pending đã quá hạn bằng `XAUTOCLAIM` (hoặc `XCLAIM`), xử lý, rồi mới `XACK`. Tham số min-idle là thời gian thông điệp đã nằm chờ không được xác nhận; đặt lớn hơn thời gian xử lý bình thường, kẻo cướp việc của worker còn sống. Nên xử lý idempotent, vì worker cũ có thể chỉ chậm chứ chưa chết và vẫn ghi kết quả.",
         "Hàng đợi đơn giản hơn nữa thì dùng **List**: `RPUSH jobs a b c` thêm vào cuối, `LPOP jobs` lấy từ đầu, nên vào trước ra trước. Đã chạy: `RPUSH` ra `3`, hai lần `LPOP` ra `a` rồi `b`, `LLEN` còn `1`. Đổi lại List không có consumer group hay xác nhận: worker lấy ra rồi chết là mất việc đó.",
         "Cần độ bền và tính năng phong phú (nhiều partition, giữ lâu, replay lớn) thì Kafka phù hợp hơn. Stream hợp cho hàng đợi nhẹ ngay trong hạ tầng Redis đã có.",
       ],
@@ -350,7 +354,7 @@ XACK orders workers <id>`,
           "Vì nó cần Lua",
         ],
         answer: 0,
-        explain: "Đã chạy: `PUBLISH` khi chưa có người nghe trả `0` và thông điệp mất. Stream thì lưu lại.",
+        explain: "Đã chạy: `PUBLISH` khi chưa có người nghe trả `0` và thông điệp mất. Stream thì lưu lại, và thông điệp chưa `XACK` còn nằm pending để worker khác nhận lại bằng `XAUTOCLAIM`.",
       },
     },
     {
@@ -379,7 +383,7 @@ XACK orders workers <id>`,
     { q: "Khi nào dùng Hash?", a: "Object có nhiều field, hay đọc hay sửa từng field (HGET, HINCRBY). Không lồng nhiều tầng, và tránh HGETALL trên Hash khổng lồ." },
     { q: "Sorted Set dùng cho gì?", a: "Bảng xếp hạng, hàng đợi ưu tiên, cửa sổ thời gian. Thứ tự luôn được giữ sẵn: ZADD, ZREVRANGE, ZREVRANK (hạng bắt đầu từ 0)." },
     { q: "Set khác HyperLogLog thế nào?", a: "Set chính xác, liệt kê và giao hợp được nhưng bộ nhớ tăng theo số phần tử (10.000 người ~ 535 KB). HyperLogLog gần đúng (~1%) với bộ nhớ cố định (~12,8 KB), chỉ cho số lượng." },
-    { q: "Pub/Sub khác Stream thế nào?", a: "Pub/Sub không lưu, ai không nghe sẽ mất thông điệp (PUBLISH trả 0). Stream có lưu, consumer group, XACK, và pending để xử lý lại." },
+    { q: "Pub/Sub khác Stream thế nào?", a: "Pub/Sub không lưu, ai không nghe sẽ mất thông điệp (PUBLISH trả 0). Stream có lưu, consumer group, XACK, và pending; worker khác phải XAUTOCLAIM thông điệp pending quá hạn rồi mới xử lý và XACK." },
     { q: "Nên dùng Redis Stream hay Kafka?", a: "Stream hợp cho hàng đợi nhẹ khi đã có Redis. Cần độ bền cao, nhiều partition, lưu lâu và replay lớn thì dùng Kafka." },
   ],
   modelAnswer:
