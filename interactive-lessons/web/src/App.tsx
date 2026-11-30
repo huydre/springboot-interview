@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { courseHome, courseOf, currentLesson, lessons } from "./data/course";
 import { Flashcards } from "./components/flashcards";
 import { nextLesson, programOfCourse, programs } from "./data/programs";
-import { LAST_KEY, lessonProgress, progressUnits, quizKey } from "./progress";
+import { LAST_KEY, allUnits, lessonProgress, progressUnits, quizKey } from "./progress";
 import { useTheme } from "./use-theme";
 import { ThemeToggle } from "./components/theme-toggle";
 import { OnlineCount } from "./components/online-count";
@@ -676,7 +676,7 @@ export default function App() {
                 <Flashcards cards={lesson.cards} />
               </>
             )}
-            <Comments lessonSlug={lesson.slug} sections={units.map((x) => ({ id: x.id, title: x.title }))} />
+            <Comments lessonSlug={lesson.slug} sections={allUnits(sections).map((x) => ({ id: x.id, title: x.title }))} />
             {next ? <a className="next-lesson" href={`?bai=${next.slug}`}>Bài tiếp theo: {next.title} →</a> : <a className="next-lesson" href={programHref}>Về lộ trình {program.title} →</a>}
           </footer>
         </article>

@@ -6,8 +6,10 @@ export const quizKey = (slug: string) => `interviewlab.${slug}.quiz`;
 /** The lesson opened most recently, so the roadmap can offer "học tiếp". */
 export const LAST_KEY = "interviewlab.last";
 
-/** Every unit that carries its own quiz progress: each section and each of its follow-up parts. */
-export const progressUnits = (sections: Section[]) => sections.flatMap((s) => [s, ...(s.parts ?? [])]);
+/** Every section and every follow-up part, in page order. */
+export const allUnits = (sections: Section[]) => sections.flatMap((s) => [s, ...(s.parts ?? [])]);
+/** Units that count toward progress: only those with a quiz, since drills, checklists and predictions never mark a unit done. */
+export const progressUnits = (sections: Section[]) => allUnits(sections).filter((u) => u.quiz);
 
 export type LessonProgress = { slug: string; ready: boolean; solved: number; total: number; video: boolean };
 
@@ -17,5 +19,6 @@ export function lessonProgress(slug: string): LessonProgress {
   if (!l) return { slug, ready: false, solved: 0, total: 0, video: false };
   let saved: Record<string, boolean> = {};
   try { saved = JSON.parse(localStorage.getItem(quizKey(slug)) || "{}"); } catch { /* corrupt entry counts as no progress */ }
-  return { slug, ready: true, solved: progressUnits(l.sections).filter((s) => saved[s.id]).length, total: progressUnits(l.sections).length, video: l.scenes.length > 0 };
+  const units = progressUnits(l.sections);
+  return { slug, ready: true, solved: units.filter((s) => saved[s.id]).length, total: units.length, video: l.scenes.length > 0 };
 }
