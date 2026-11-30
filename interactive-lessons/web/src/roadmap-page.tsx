@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import "./styles/practice.css";
 import { courses, lessons, type Course } from "./data/course";
-import { programById, programCourses, programs, type Program } from "./data/programs";
-import { LAST_KEY, lessonProgress, type LessonProgress } from "./progress";
+import { programById, programCourses, programs, type Paths, type Program } from "./data/programs";
+import { LAST_KEY, checkpointHref, lessonProgress, type LessonProgress } from "./progress";
 import { useTheme } from "./use-theme";
 import { ThemeToggle } from "./components/theme-toggle";
 import { SearchButton } from "./components/command-search";
@@ -22,6 +22,46 @@ function statusOf(ps: LessonProgress[]): Status {
 const lessonStatus = (p: LessonProgress): Status => (p.total > 0 && p.solved === p.total ? "done" : p.solved > 0 ? "doing" : "todo");
 /** First lesson of the list that is not finished yet, else the first one. */
 const nextOf = (ps: LessonProgress[]) => (ps.find((p) => p.ready && lessonStatus(p) !== "done") ?? ps[0]).slug;
+
+/** Reading path view: the same lessons grouped by level and week, plus branches to open only when a job description asks. */
+function PathView({ paths, level }: { paths: Paths; level: string }) {
+  const lv = paths.levels.find((l) => l.id === level) ?? paths.levels[0];
+  const prog = (slugs: string[]) => slugs.map((slug) => lessonProgress(slug));
+  return (
+    <section className="rm-paths">
+      <div className="rm-card">
+        <p className="rm-kicker">{lv.title}</p>
+        <p className="rm-blurb">{lv.blurb}</p>
+      </div>
+      {lv.weeks.map((w) => {
+        const ps = prog(w.slugs);
+        return (
+          <article key={w.weeks} className="rm-card rm-path-week">
+            <p className="rm-kicker">{w.weeks}</p>
+            <Meter solved={sum(ps, "solved")} total={sum(ps, "total")} />
+            <LessonList ps={ps} />
+            <p className="rm-blurb"><b>Tự kiểm trước khi chuyển:</b> {w.check}</p>
+            <a className="rm-go" href={checkpointHref(nextOf(ps))}>{sum(ps, "solved") > 0 ? "Học tiếp" : "Bắt đầu"} →</a>
+          </article>
+        );
+      })}
+      <h2>Nhánh tuỳ JD</h2>
+      <div className="rm-track-grid">
+        {paths.optional.map((o) => {
+          const ps = prog(o.slugs);
+          return (
+            <article key={o.title} className="rm-card rm-track">
+              <p className="rm-kicker">Tuỳ chọn</p>
+              <h3>{o.title}</h3>
+              <p className="rm-blurb">{o.blurb}</p>
+              <LessonList ps={ps} />
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function LessonList({ ps }: { ps: LessonProgress[] }) {
   return (
@@ -70,6 +110,11 @@ function Roadmap({ program }: { program: Program }) {
   const last = localStorage.getItem(LAST_KEY);
   const hasLast = !!last && !!lessons[last] && mySlugs.has(last);
   const resume = hasLast ? (last as string) : nextOf(courseById(rm.stages[0].id).lessons.map((l) => lessonProgress(l.slug)));
+  const resumeHref = hasLast ? checkpointHref(resume) : `?bai=${resume}`;
+  const paths = rm.paths;
+  const viewParam = new URLSearchParams(location.search).get("duong");
+  const level = paths && viewParam && paths.levels.some((l) => l.id === viewParam) ? viewParam : null;
+  const viewHref = (v: string | null) => `?khoa=${program.id}${v ? `&duong=${v}` : ""}`;
   useEffect(() => { document.title = `${rm.title} · InterviewLab`; }, [rm.title]);
 
   return (
@@ -92,7 +137,7 @@ function Roadmap({ program }: { program: Program }) {
           <div><strong><NumberTicker value={ready.filter((p) => p.video).length} /></strong><span>bài có video</span></div>
           <div><strong><NumberTicker value={sum(all, "solved")} />/{sum(all, "total")}</strong><span>quiz đã đúng</span></div>
         </div>
-        <a className="rm-cta" href={`?bai=${resume}`}>
+        <a className="rm-cta" href={resumeHref}>
           {hasLast ? "Học tiếp" : "Bắt đầu"}: {titleOf(resume)} <span aria-hidden="true">→</span>
         </a>
       </section>
@@ -113,7 +158,18 @@ function Roadmap({ program }: { program: Program }) {
         </section>
       )}
 
-      <ol className="rm-road">
+      {paths && (
+        <nav className="rm-view" aria-label="Cách xem lộ trình">
+          <a className={level ? "" : "on"} href={viewHref(null)} aria-current={level ? undefined : "page"}>Theo chặng</a>
+          {paths.levels.map((l) => (
+            <a key={l.id} className={level === l.id ? "on" : ""} href={viewHref(l.id)} aria-current={level === l.id ? "page" : undefined}>{l.title}</a>
+          ))}
+        </nav>
+      )}
+
+      {paths && level && <PathView paths={paths} level={level} />}
+
+      {!level && <ol className="rm-road">
         {rm.stages.map((st, i) => {
           const c = courseById(st.id);
           const ps = c.lessons.map((l) => lessonProgress(l.slug));
@@ -128,7 +184,7 @@ function Roadmap({ program }: { program: Program }) {
                 <p className="rm-meta">{ps.filter((p) => p.ready).length} bài · {ps.filter((p) => p.video).length} có video</p>
                 <Meter solved={sum(ps, "solved")} total={sum(ps, "total")} />
                 <div className="rm-actions">
-                  <a className="rm-go" href={`?bai=${nextOf(ps)}`}>{status === "todo" ? "Vào chặng" : status === "done" ? "Xem lại" : "Học tiếp"} →</a>
+                  <a className="rm-go" href={status === "doing" ? checkpointHref(nextOf(ps)) : `?bai=${nextOf(ps)}`}>{status === "todo" ? "Vào chặng" : status === "done" ? "Xem lại" : "Học tiếp"} →</a>
                   {st.labs.map((slug) => <a key={slug} className="rm-lab" href={`?bai=${slug}`}>{titleOf(slug).split(":")[0]}</a>)}
                 </div>
                 <details>
@@ -147,9 +203,9 @@ function Roadmap({ program }: { program: Program }) {
             <p className="rm-blurb">{rm.finish.blurb}</p>
           </article>
         </li>
-      </ol>
+      </ol>}
 
-      {rm.tracks.length > 0 && (
+      {!level && rm.tracks.length > 0 && (
         <section className="rm-tracks">
           <h2>Đi kèm mỗi tuần</h2>
           <div className="rm-track-grid">

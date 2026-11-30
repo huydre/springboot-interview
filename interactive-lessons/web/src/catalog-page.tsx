@@ -1,6 +1,6 @@
 import { lessons } from "./data/course";
 import { programCourses, programOfCourse, programs, type Program } from "./data/programs";
-import { LAST_KEY, lessonProgress } from "./progress";
+import { LAST_KEY, checkpointHref, lessonProgress } from "./progress";
 import { courseOf } from "./data/course";
 import { useTheme } from "./use-theme";
 import { ThemeToggle } from "./components/theme-toggle";
@@ -155,7 +155,7 @@ export default function CatalogPage() {
         <h1>Học để nói được trong buổi phỏng vấn</h1>
         <p className="lead">Bài học tương tác, video và quiz cho Java Backend. Tiến độ lưu trên trình duyệt; đăng nhập để giữ tiến độ trên mọi thiết bị.</p>
         {lastLesson && lastProgram?.status === "ready" && (
-          <a className="rm-cta" href={`?bai=${lastLesson.slug}`}>Học tiếp: {lastLesson.crumb} <span aria-hidden="true">→</span></a>
+          <a className="rm-cta" href={checkpointHref(lastLesson.slug)}>Học tiếp: {lastLesson.crumb} <span aria-hidden="true">→</span></a>
         )}
       </section>
 

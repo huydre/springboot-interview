@@ -47,6 +47,34 @@ export function practicePool(): PoolItem[] {
   return out;
 }
 
+let reviewCache: PoolItem[] | null = null;
+
+/**
+ * Every item that can be scheduled for spaced review: quizzes and flashcards of every registered lesson of every course
+ * (SQL and labs included), with the same ids as the stage pool. Wrong answers anywhere in the site land here.
+ */
+export function reviewPool(): PoolItem[] {
+  if (reviewCache) return reviewCache;
+  const stage = new Map(practicePool().map((p) => [p.id, p]));
+  const out: PoolItem[] = [];
+  for (const c of courses) {
+    for (const { slug, title } of c.lessons) {
+      const l = lessons[slug];
+      if (!l) continue;
+      for (const u of progressUnits(l.sections)) {
+        const id = `${slug}:${u.id}`;
+        out.push(stage.get(id) ?? { id, slug, courseId: c.id, where: `${title} · ${u.title}`, href: `?bai=${slug}#${u.id}`, kind: "quiz", quiz: u.quiz });
+      }
+      (l.cards ?? []).forEach((card, i) => {
+        const id = `${slug}#c${i}`;
+        out.push(stage.get(id) ?? { id, slug, courseId: c.id, where: title, href: `?bai=${slug}`, kind: "card", q: card.q, a: card.a });
+      });
+    }
+  }
+  reviewCache = out;
+  return out;
+}
+
 let bankCache: PoolItem[] | null = null;
 
 /** Every flashcard of every lesson in every course (SQL and labs included), for the question bank; stage courses come first. */

@@ -494,6 +494,11 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [solved, setSolved] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}"));
   const active = useActiveSection(tocIds);
+  // Sections render after mount, so the browser's own jump to #unitId (from "Học tiếp" or a review link) fires too early.
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+  }, []);
 
   const markQuiz = (id: string) => (ok: boolean) => {
     const next = { ...solved, [id]: ok || solved[id] };

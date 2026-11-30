@@ -1,5 +1,5 @@
 import { lessonProgress } from "../progress";
-import { practicePool, seeded, shuffle, type PoolItem } from "./practice-pool";
+import { practicePool, reviewPool, seeded, shuffle, type PoolItem } from "./practice-pool";
 import { localIso } from "./streak";
 
 /**
@@ -42,6 +42,21 @@ export function noteLessonMiss(id: string) {
   localStorage.setItem(SRS_KEY, JSON.stringify(srs));
 }
 
+/** Review items due today or earlier. Only ids that still exist in the site count, so the number matches what a session can show. */
+function dueItems(srs: Srs, today: string): PoolItem[] {
+  return reviewPool().filter((p) => srs[p.id] && srs[p.id].due <= today)
+    .sort((a, b) => srs[b.id].misses - srs[a.id].misses || srs[a.id].box - srs[b.id].box);
+}
+
+/** New (never reviewed) items to fill a deck: lessons already started first, then the earliest stage, then anything in roadmap order. */
+function freshItems(srs: Srs, rnd: () => number): PoolItem[] {
+  const fresh = practicePool().filter((p) => !srs[p.id]);
+  const started = new Set(fresh.map((p) => p.slug).filter((s) => lessonProgress(s).solved > 0));
+  const notStarted = fresh.filter((p) => !started.has(p.slug));
+  const firstStage = notStarted[0]?.courseId;
+  return [...shuffle(fresh.filter((p) => started.has(p.slug)), rnd), ...shuffle(notStarted.filter((p) => p.courseId === firstStage), rnd), ...notStarted];
+}
+
 /**
  * Today's deck: due items first (most missed, lowest box), then new items from lessons the learner has started,
  * then new items from anywhere in roadmap order. Built once per day and kept, so a reload resumes the same deck.
@@ -50,22 +65,13 @@ export function todayDeck(): Deck {
   const today = localIso(new Date());
   const saved = read<Deck | null>(DECK_KEY, null);
   if (saved?.date === today) return saved;
-  const pool = practicePool();
   const srs = srsState();
-  const rnd = seeded(today);
-  const due = pool.filter((p) => srs[p.id] && srs[p.id].due <= today)
-    .sort((a, b) => srs[b.id].misses - srs[a.id].misses || srs[a.id].box - srs[b.id].box);
-  const fresh = pool.filter((p) => !srs[p.id]);
-  const started = new Set(fresh.map((p) => p.slug).filter((s) => lessonProgress(s).solved > 0));
-  const picks: PoolItem[] = [...due];
-  // Nothing started yet: draw from the earliest stage that still has new items, mixed across its lessons.
-  const firstStage = fresh.find((p) => !started.has(p.slug))?.courseId;
-  const notStarted = fresh.filter((p) => !started.has(p.slug));
-  const groups = [shuffle(fresh.filter((p) => started.has(p.slug)), rnd), shuffle(notStarted.filter((p) => p.courseId === firstStage), rnd), notStarted];
-  for (const group of groups) {
-    for (const p of group) if (picks.length < DAILY_SIZE && !picks.includes(p)) picks.push(p);
+  const ids: string[] = [];
+  for (const p of [...dueItems(srs, today), ...freshItems(srs, seeded(today))]) {
+    if (ids.length >= DAILY_SIZE) break;
+    if (!ids.includes(p.id)) ids.push(p.id);
   }
-  const deck: Deck = { date: today, ids: picks.slice(0, DAILY_SIZE).map((p) => p.id), results: {} };
+  const deck: Deck = { date: today, ids, results: {} };
   localStorage.setItem(DECK_KEY, JSON.stringify(deck));
   return deck;
 }
@@ -74,8 +80,29 @@ export function saveDeck(deck: Deck) {
   localStorage.setItem(DECK_KEY, JSON.stringify(deck));
 }
 
-/** How many items are due today or earlier, for the badge on the roadmap. */
-export function dueCount(): number {
+/** Due items that are not in today's deck: wrong answers added after the deck was built, or overflow past the daily size. */
+export function dueOutsideDeck(deck: Deck): number {
+  const ids = new Set(deck.ids);
+  return dueItems(srsState(), localIso(new Date())).filter((p) => !ids.has(p.id)).length;
+}
+
+/** "Ôn thêm": append up to `n` more items to today's deck, items that are due first, then new ones. Returns the deck unchanged when nothing is left. */
+export function extendDeck(deck: Deck, n = DAILY_SIZE): Deck {
   const today = localIso(new Date());
-  return Object.values(srsState()).filter((c) => c.due <= today).length;
+  const srs = srsState();
+  const have = new Set(deck.ids);
+  const more: string[] = [];
+  for (const p of [...dueItems(srs, today), ...freshItems(srs, seeded(`${today}+${deck.ids.length}`))]) {
+    if (more.length >= n) break;
+    if (!have.has(p.id)) { have.add(p.id); more.push(p.id); }
+  }
+  if (more.length === 0) return deck;
+  const next = { ...deck, ids: [...deck.ids, ...more] };
+  saveDeck(next);
+  return next;
+}
+
+/** How many items are due today or earlier (and can actually be shown), for the badge on the roadmap. */
+export function dueCount(): number {
+  return dueItems(srsState(), localIso(new Date())).length;
 }

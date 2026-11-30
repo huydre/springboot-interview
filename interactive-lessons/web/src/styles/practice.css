@@ -87,3 +87,29 @@
 .rm-practice h2 { margin: 2px 0 4px; }
 .rm-practice > div:first-child { flex: 1 1 320px; }
 .rm-practice-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* mock outcomes and self-graded label */
+.pr-self { margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 800; vertical-align: middle; }
+.pr-outcome { font-weight: 800; }
+.pr-outcome.right { color: var(--green); }
+.pr-outcome.wrong { color: var(--red); }
+.pr-outcome.skipped { color: var(--muted); }
+.pr-outcome.timeout { color: var(--accent); }
+.pr-outcome-banner { margin: 0; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); font-weight: 700; }
+.pr-outcome-banner.timeout { border-color: var(--red); color: var(--red); }
+
+/* roadmap view switch and level path */
+.rm-view { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
+.rm-view a { padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 800; text-decoration: none; }
+.rm-view a.on { border-color: var(--accent); color: var(--accent); }
+.rm-paths { display: grid; gap: 14px; margin: 0 0 28px; }
+.rm-paths h2 { margin: 10px 0 0; }
+
+/* 60-second speaking frame */
+.ap-speak { margin-top: 16px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); display: grid; gap: 8px; }
+.ap-speak-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ap-speak-time { font-variant-numeric: tabular-nums; font-size: 1.3em; font-weight: 800; color: var(--accent); margin-left: auto; }
+.ap-speak-time.low { color: var(--red); }
+.ap-speak-rubric { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ap-speak-rubric label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; }
+.ap-speak-rubric label.hit { border-color: var(--green); }

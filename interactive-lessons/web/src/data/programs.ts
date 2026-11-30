@@ -5,12 +5,22 @@ export type Stage = { id: string; blurb: string; labs: string[] };
 /** A recurring track that runs alongside the stages (labs, review); `id` is a course id. */
 export type Track = { id: string; when: string; blurb: string };
 
+/** A block of weeks inside a level path: lesson slugs to study and what to check yourself on before moving on. */
+export type PathWeek = { weeks: string; slugs: string[]; check: string };
+/** A level of the reading path (core Junior, Middle extension). */
+export type PathLevel = { id: string; title: string; blurb: string; weeks: PathWeek[] };
+/** A branch to open only when the job description asks for it; lessons stay in the full roadmap but are not required for the level. */
+export type OptionalBranch = { title: string; blurb: string; slugs: string[] };
+export type Paths = { levels: PathLevel[]; optional: OptionalBranch[] };
+
 export type Roadmap = {
   kicker: string;
   title: string;
   lead: string;
   stages: Stage[];
   tracks: Track[];
+  /** Optional filtered view of the same lessons by level; the stage list stays the full map. */
+  paths?: Paths;
   finish: { title: string; blurb: string };
 };
 
@@ -60,6 +70,34 @@ export const programs: Program[] = [
         { id: "labs", when: "Mỗi thứ Bảy", blurb: "Tự tái hiện lỗi rồi sửa, từ Collections tới order-service. Đoán trước, chạy, đối chiếu số đo thật." },
         { id: "review", when: "Mỗi Chủ nhật", blurb: "Vẽ lại 12 sơ đồ cơ chế, 93 thẻ nhớ lại theo tuần, và bài tổng hợp 20 câu bấm giờ." },
       ],
+      paths: {
+        levels: [
+          {
+            id: "junior",
+            title: "Lõi Junior",
+            blurb: "Tuần 1 đến 4: đi thẳng từ Java core qua HTTP và Spring MVC, SQL trước khi đọc EXPLAIN. Chỉ những bài cần để trả lời phỏng vấn Junior.",
+            weeks: [
+              { weeks: "Tuần 1 đến 2", slugs: ["oop", "equals-hashcode", "exception", "collections", "hashmap", "stream", "sql-select", "sql-filter", "sql-aggregate", "sql-join", "lab-collections", "lab-streams"], check: "Tự chọn List, Set hay Map cho một bài toán, giải thích một bẫy equals, viết truy vấn có LEFT JOIN và đếm đúng đơn vị." },
+              { weeks: "Tuần 3 đến 4", slugs: ["http-basics", "rest", "ioc", "mvc-flow", "advice-aop", "db-design", "tx-proxy", "n-plus-one", "testing", "lab-order-setup"], check: "Vẽ được đường đi từ request tới DB, trả mã lỗi đúng, viết test, giải thích một ca N+1. Chuẩn bị hai chuyện STAR thật." },
+            ],
+          },
+          {
+            id: "middle",
+            title: "Mở rộng Middle",
+            blurb: "Tuần 5 đến 8: concurrency, transaction, index, phân quyền, cache, messaging và một đề system design. Học sau khi lõi Junior đã vững.",
+            weeks: [
+              { weeks: "Tuần 5 đến 6", slugs: ["sync", "threadpool", "completablefuture", "propagation", "isolation", "locking", "index", "authorization", "lab-concurrency", "lab-tx-bugs", "lab-jpa-perf"], check: "Dự đoán output trước khi chạy, tách flush với commit, bảo vệ invariant khi tranh chấp, đo query và đọc plan." },
+              { weeks: "Tuần 7 đến 8", slugs: ["redis", "kafka", "distributed-tx", "observability", "sd-practice", "lab-jwt-cache-tests"], check: "Giải thích timeout không biết kết quả, redelivery, cache stale, và nêu số liệu cùng giới hạn khi trình bày thiết kế." },
+            ],
+          },
+        ],
+        optional: [
+          { title: "AQS và StampedLock", blurb: "Mở khi JD nhắc tới thư viện concurrency tự viết hoặc câu hỏi về khoá bên trong.", slugs: ["java-runtime"] },
+          { title: "Raft và đồng thuận", blurb: "Mở khi vị trí làm hệ thống phân tán, lưu trữ hoặc coordination.", slugs: ["raft-consensus"] },
+          { title: "Đủ 23 design pattern và LLD", blurb: "Tra cứu khi cần. Không phải điều kiện hoàn thành lõi.", slugs: ["patterns-creational", "patterns-structural", "patterns-behavioral-1", "patterns-behavioral-2", "lld-1", "lld-2"] },
+          { title: "XA và TCC", blurb: "Phần giao dịch phân tán nâng cao trong bài Saga, Outbox, 2PC; mở khi JD có thanh toán hoặc microservices.", slugs: ["distributed-tx"] },
+        ],
+      },
       finish: { title: "Sẵn sàng phỏng vấn", blurb: "Bài tổng hợp 20 câu đạt từ 17 trở lên, 8 câu chuyện STAR có số liệu thật, và luyện trọn một đề system design theo khung 7 bước." },
     },
   },
@@ -71,7 +109,7 @@ export const programs: Program[] = [
     topics: ["ERD và lược đồ quan hệ", "SELECT, WHERE, GROUP BY", "JOIN", "Subquery và CTE", "Window Functions", "Transaction và Index"],
     status: "ready",
     roadmap: {
-      kicker: "12 bài thực hành",
+      kicker: "12 bài + 1 capstone",
       title: "SQL cơ bản trên dữ liệu ngân hàng T24",
       lead: "Đi từ khái niệm database và thiết kế ERD tới truy vấn nâng cao. Mọi bài đều chạy SQL thật trên một bộ dữ liệu ngân hàng giả lập theo mô hình T24 (khách hàng, tài khoản, chuyển khoản, bút toán, khoản vay), có đề bài và tự chấm đúng sai.",
       stages: [

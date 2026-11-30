@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { StreakTile } from "../components/streak-tile";
 import { markStudyDay } from "../lib/cloud-progress";
-import { practicePool } from "../lib/practice-pool";
-import { recordReview, saveDeck, todayDeck, type Deck } from "../lib/review-deck";
+import { reviewPool } from "../lib/practice-pool";
+import { DAILY_SIZE, dueOutsideDeck, extendDeck, recordReview, saveDeck, todayDeck, type Deck } from "../lib/review-deck";
 import { ItemView } from "./item-view";
 
 /** Daily spaced-repetition session: up to 10 items, due and missed ones first; progress survives a reload. */
 export function ReviewSession() {
   const [deck, setDeck] = useState<Deck>(() => todayDeck());
-  const byId = useMemo(() => new Map(practicePool().map((p) => [p.id, p])), []);
+  const byId = useMemo(() => new Map(reviewPool().map((p) => [p.id, p])), []);
   const items = deck.ids.map((id) => byId.get(id)).filter((x) => !!x);
   const answered = items.filter((it) => it.id in deck.results).length;
   const firstOpen = (from: number) => {
@@ -26,6 +26,15 @@ export function ReviewSession() {
     void markStudyDay();
   };
 
+  const more = () => {
+    const next = extendDeck(deck);
+    if (next === deck) return;
+    setDeck(next);
+    const nextItems = next.ids.map((id) => byId.get(id)).filter((x) => !!x);
+    setPos(nextItems.findIndex((it) => !(it.id in next.results)));
+  };
+  const waiting = dueOutsideDeck(deck);
+
   if (items.length === 0) return <p className="lead">Chưa có câu nào để ôn. Hãy học một bài trước.</p>;
   if (!current) {
     const right = items.filter((it) => deck.results[it.id]).length;
@@ -40,6 +49,10 @@ export function ReviewSession() {
             </li>
           ))}
         </ul>
+        <div className="pr-grade">
+          <button className="btn primary" onClick={more}>Ôn thêm {DAILY_SIZE} câu</button>
+        </div>
+        <p className="muted">{waiting > 0 ? `Còn ${waiting} câu đến hạn ngoài bộ hôm nay, sẽ được xếp lên đầu.` : "Hết câu đến hạn; ôn thêm sẽ lấy các câu mới theo lộ trình."}</p>
         <StreakTile />
       </div>
     );

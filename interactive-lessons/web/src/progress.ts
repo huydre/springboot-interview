@@ -22,3 +22,13 @@ export function lessonProgress(slug: string): LessonProgress {
   const units = progressUnits(l.sections);
   return { slug, ready: true, solved: units.filter((s) => saved[s.id]).length, total: units.length, video: l.scenes.length > 0 };
 }
+
+/** Link to the first quiz unit of a lesson that is not solved yet (`?bai=slug#unitId`), or just the lesson when every quiz is solved or there is none. */
+export function checkpointHref(slug: string): string {
+  const l = lessons[slug];
+  if (!l) return `?bai=${slug}`;
+  let saved: Record<string, boolean> = {};
+  try { saved = JSON.parse(localStorage.getItem(quizKey(slug)) || "{}"); } catch { /* corrupt entry counts as no progress */ }
+  const open = progressUnits(l.sections).find((u) => !saved[u.id]);
+  return open ? `?bai=${slug}#${open.id}` : `?bai=${slug}`;
+}

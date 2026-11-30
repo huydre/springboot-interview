@@ -20,14 +20,15 @@ function displayOrder(quiz: QuizQuestion): number[] {
   return order;
 }
 
-export function Quiz({ quiz, onAnswered, title = "Quick Quiz" }: { quiz: QuizQuestion; onAnswered?: (correct: boolean) => void; title?: string }) {
+/** `locked` blocks picking and submitting (the answer window is closed); `noRetry` hides "Làm lại" when the first answer is the recorded one. */
+export function Quiz({ quiz, onAnswered, title = "Quick Quiz", locked = false, noRetry = false }: { quiz: QuizQuestion; onAnswered?: (correct: boolean) => void; title?: string; locked?: boolean; noRetry?: boolean }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const order = useMemo(() => displayOrder(quiz), [quiz]);
   const correct = picked === quiz.answer;
 
   const submit = () => {
-    if (picked === null) return;
+    if (picked === null || locked) return;
     setSubmitted(true);
     onAnswered?.(picked === quiz.answer);
   };
@@ -42,15 +43,15 @@ export function Quiz({ quiz, onAnswered, title = "Quick Quiz" }: { quiz: QuizQue
         {order.map((i, pos) => {
           const state = !submitted ? (picked === i ? "picked" : "") : i === quiz.answer ? "right" : picked === i ? "wrong" : "dim";
           return (
-            <button key={i} className={`quiz-opt ${state}`} disabled={submitted} onClick={() => setPicked(i)}>
+            <button key={i} className={`quiz-opt ${state}`} disabled={submitted || locked} onClick={() => setPicked(i)}>
               <b>{LETTERS[pos]}.</b> <RichText text={quiz.options[i]} />
             </button>
           );
         })}
       </div>
       {!submitted ? (
-        <button className="btn primary" disabled={picked === null} onClick={submit}>
-          Gửi câu trả lời
+        <button className="btn primary" disabled={picked === null || locked} onClick={submit}>
+          {locked ? "Đã hết giờ" : "Gửi câu trả lời"}
         </button>
       ) : (
         <div className={`quiz-result ${correct ? "ok" : "no"}`}>
@@ -58,9 +59,11 @@ export function Quiz({ quiz, onAnswered, title = "Quick Quiz" }: { quiz: QuizQue
           <p>
             <RichText text={quiz.explain} />
           </p>
-          <button className="btn ghost" onClick={() => { setPicked(null); setSubmitted(false); }}>
-            Làm lại
-          </button>
+          {!noRetry && (
+            <button className="btn ghost" onClick={() => { setPicked(null); setSubmitted(false); }}>
+              Làm lại
+            </button>
+          )}
         </div>
       )}
     </div>

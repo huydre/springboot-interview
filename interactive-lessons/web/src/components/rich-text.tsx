@@ -1,16 +1,19 @@
 import { glossary } from "../data/glossary";
 import { TermTip } from "./ui/term-tip";
 
-type Part = { text: string; code: boolean; bold: boolean; term?: string };
+type Part = { text: string; code: boolean; bold: boolean; term?: string; href?: string };
 
 /**
  * Splits prose into `code` spans (taken literally, so `/api/**` stays as is), glossary terms written {{key}} or
- * {{key|shown text}}, and plain text, where each ** outside code toggles bold.
+ * {{key|shown text}}, links to other pages of the site written [text](?bai=slug) (only "?" links, so lesson data cannot
+ * point outside the site), and plain text, where each ** outside code toggles bold.
  */
 function parse(text: string): Part[] {
   const parts: Part[] = [];
   let bold = false;
-  for (const piece of text.split(/(\{\{[^}]+\}\})/g)) {
+  for (const piece of text.split(/(\{\{[^}]+\}\}|\[[^\]]+\]\(\?[^)\s]+\))/g)) {
+    const link = /^\[([^\]]+)\]\((\?[^)\s]+)\)$/.exec(piece);
+    if (link) { parts.push({ text: link[1], code: false, bold, href: link[2] }); continue; }
     if (piece.startsWith("{{") && piece.endsWith("}}")) {
       const [key, shown] = piece.slice(2, -2).split("|");
       parts.push({ text: shown ?? glossary[key]?.label ?? key, code: false, bold, term: key });
@@ -30,7 +33,7 @@ function parse(text: string): Part[] {
   return parts;
 }
 
-/** Renders `inline code`, **bold** spans and {{glossary terms}} (hover card) inside plain lesson prose; bold may wrap code. */
+/** Renders `inline code`, **bold** spans, [site links](?bai=slug) and {{glossary terms}} (hover card) inside plain lesson prose; bold may wrap code. */
 export function RichText({ text }: { text: string }) {
   return (
     <>
@@ -39,7 +42,7 @@ export function RichText({ text }: { text: string }) {
           const tip = <TermTip term={glossary[p.term]}>{p.text}</TermTip>;
           return p.bold ? <strong key={i}>{tip}</strong> : <span key={i}>{tip}</span>;
         }
-        const inner = p.code ? <code>{p.text}</code> : p.text;
+        const inner = p.href ? <a href={p.href}>{p.text}</a> : p.code ? <code>{p.text}</code> : p.text;
         return p.bold ? <strong key={i}>{inner}</strong> : <span key={i}>{inner}</span>;
       })}
     </>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { markStudyDay } from "../lib/cloud-progress";
 import { keyPoints, suggestCovered } from "../lib/answer-match";
 import "../styles/practice.css";
@@ -9,6 +9,56 @@ const keyOf = (slug: string) => `interviewlab.${slug}.answer`;
 const load = (slug: string): Saved | null => {
   try { return JSON.parse(localStorage.getItem(keyOf(slug)) || "null"); } catch { return null; }
 };
+
+const SPEAK_SECONDS = 60;
+const RUBRIC = [
+  "Cơ chế: nói được nó chạy thế nào, không chỉ tên gọi",
+  "Ví dụ: có một ví dụ nhỏ, cụ thể",
+  "Giới hạn hoặc đánh đổi: khi nào không dùng, cái giá phải trả",
+  "Một câu hỏi xoáy: tự hỏi mình một câu người phỏng vấn có thể hỏi tiếp, và trả lời được",
+];
+
+/** 60-second speaking frame: a countdown from an absolute end time plus a four-point self-check. No recording, nothing leaves the browser. */
+function SpeakFrame({ slug }: { slug: string }) {
+  const key = `interviewlab.${slug}.speak`;
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [ticks, setTicks] = useState<number[]>(() => {
+    try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; }
+  });
+  const left = endsAt === null ? SPEAK_SECONDS : Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const running = endsAt !== null && left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [running]);
+  const start = () => { setNow(Date.now()); setEndsAt(Date.now() + SPEAK_SECONDS * 1000); setTicks([]); localStorage.removeItem(key); void markStudyDay(); };
+  const toggle = (i: number) => {
+    const t = ticks.includes(i) ? ticks.filter((x) => x !== i) : [...ticks, i];
+    setTicks(t);
+    localStorage.setItem(key, JSON.stringify(t));
+  };
+
+  return (
+    <div className="ap-speak">
+      <div className="ap-speak-head">
+        <b>Nói thành tiếng trong {SPEAK_SECONDS} giây</b>
+        <span className={`ap-speak-time ${running && left <= 10 ? "low" : ""}`} aria-live="off">{running ? `${left}s` : endsAt === null ? `${SPEAK_SECONDS}s` : "Hết giờ"}</span>
+        <button className="btn ghost" onClick={start}>{endsAt === null ? "Bắt đầu nói" : "Nói lại"}</button>
+      </div>
+      <p className="muted">Đóng bài mẫu lại, nói bằng lời của mình, rồi tự chấm. Không ghi âm, không gửi đi đâu.</p>
+      {endsAt !== null && !running && (
+        <ul className="ap-speak-rubric">
+          {RUBRIC.map((r, i) => (
+            <li key={i}><label className={ticks.includes(i) ? "hit" : ""}><input type="checkbox" checked={ticks.includes(i)} onChange={() => toggle(i)} /><span>{r}</span></label></li>
+          ))}
+        </ul>
+      )}
+      {endsAt !== null && !running && <p className="muted">{ticks.length}/{RUBRIC.length} ý. Ý chưa tick là chỗ nói lại lần sau.</p>}
+    </div>
+  );
+}
 
 /**
  * "Trả lời thử": the learner writes an answer first, then sees the model answer split into key points and ticks the ones
@@ -80,6 +130,7 @@ export function AnswerPractice({ slug, vi, en }: { slug: string; vi: string; en?
         </div>
       )}
       {(peek || checking) && <blockquote lang={lang}>"{model}"</blockquote>}
+      <SpeakFrame slug={slug} />
     </div>
   );
 }
