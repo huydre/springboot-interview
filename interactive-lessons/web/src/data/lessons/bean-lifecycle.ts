@@ -145,7 +145,7 @@ export const beanLifecycle: Lesson = {
             title: "Từ tạo tới huỷ",
             diagram: {
               kind: "flow", neutral: true,
-              steps: ["Constructor, setter injection", "Aware callbacks", "BPP before", "@PostConstruct, afterPropertiesSet, initMethod", "BPP after: tạo AOP proxy"],
+              steps: ["Constructor, setter injection", "Aware callbacks", "BPP before (có @PostConstruct)", "afterPropertiesSet, initMethod", "BPP after: tạo AOP proxy"],
               ok: ["Khởi động xong", "Bean sẵn sàng"],
               bad: ["Đóng context", "@PreDestroy, destroy()"],
             },
@@ -169,10 +169,11 @@ export const beanLifecycle: Lesson = {
       scene: "lifecycle",
       intro: [
         "Hai từ cần biết trước: **BPP** ({{bpp|BeanPostProcessor}}) là bean đặc biệt được Spring gọi hai lần với mỗi bean khác, trước (before) và sau (after) bước khởi tạo, và được phép trả về một object khác thay thế (Phần 5 nói kỹ). **Aware callback** là các interface như `BeanNameAware`, `ApplicationContextAware`: Spring gọi để đưa cho bean tên của nó hay chính context.",
-        "Thứ tự đo được: `BeanFactoryPostProcessor` (chỉ có definition), constructor, setter injection, Aware callbacks, BPP before, `@PostConstruct`, `afterPropertiesSet()`, `initMethod`, **BPP after (tạo AOP proxy)**, bean sẵn sàng. Đóng context: `@PreDestroy`, `destroy()`, `destroyMethod`. Nhớ: annotation, rồi interface, rồi cấu hình.",
+        "Thứ tự đo được: `BeanFactoryPostProcessor` (chỉ có definition), constructor, setter injection, Aware callbacks, **BPP before**, `afterPropertiesSet()`, `initMethod`, **BPP after (tạo AOP proxy)**, bean sẵn sàng. `@PostConstruct` không phải một bước riêng: chính `CommonAnnotationBeanPostProcessor` gọi nó ngay trong bước BPP before, nên nó luôn chạy trước `afterPropertiesSet()`. Đóng context: `@PreDestroy`, `destroy()`, `destroyMethod`. Nhớ: annotation, rồi interface, rồi cấu hình.",
         "Bean trong context có thể không phải object bạn `new`: BPP after trả về `OrderCache$$SpringCGLIB$$0`, một {{proxy|proxy}} (class con do CGLIB sinh, nhận lời gọi, làm thêm việc như mở transaction, rồi chuyển cho object gốc). Đây là cách `@Transactional`, `@Async`, `@Cacheable` hoạt động. Hệ quả cần nhớ cho câu dự đoán: lời gọi qua `this` không đi qua proxy, vì `this` là object gốc.",
       ],
       after: [
+        "Ví dụ nhỏ để tự kiểm: bean `Tracked` có `@PostConstruct init()`, implements `InitializingBean`, khai báo `@Bean(initMethod = \"customInit\")`, kèm một BPP tự viết in ở `before` và `after`. Đã chạy (Spring Boot 3.5.16, JDK 21), thứ tự in ra: `Spy.before`, `@PostConstruct init`, `afterPropertiesSet`, `initMethod`, `Spy.after`. Trong lần chạy này BPP tự viết (ưu tiên thấp nhất) đứng trước lần gọi `@PostConstruct`; vị trí tương đối giữa BPP của bạn và `CommonAnnotationBeanPostProcessor` phụ thuộc thứ tự ưu tiên, nên đừng dựa vào nó. Thứ tự bạn dựa được: `@PostConstruct`, rồi `afterPropertiesSet`, rồi `initMethod`.",
         "Vì sao `@PostConstruct` gọi `this.txMethod()` không có transaction? Lý do chính: `this` **luôn là object gốc**, lời gọi qua `this` không bao giờ đi qua proxy, kể cả sau khi app đã start. Lý do thứ hai là thời điểm: lúc `@PostConstruct` chạy, proxy còn chưa được tạo.",
         "Muốn chạy code khi mọi bean đã là proxy hoàn chỉnh: đặt trong `ApplicationRunner` hoặc `@EventListener(ApplicationReadyEvent.class)`, và gọi method cần transaction qua một bean khác (Phần 6).",
       ],

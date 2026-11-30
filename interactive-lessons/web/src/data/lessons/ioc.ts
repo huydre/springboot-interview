@@ -172,12 +172,13 @@ export const ioc: Lesson = {
       intro: [
         "Hai bean implement `PaymentGateway` mà inject một cái: `NoUniqueBeanDefinitionException: expected single matching bean but found 2: momo,vnpay`. Có 4 cách chỉ cho Spring:",
         "- **`@Primary`**: \"không ai nói gì thì chọn tôi\".",
-        "- **`@Qualifier`**: ghi ở điểm inject, thắng `@Primary`.",
+        "- **`@Qualifier`**: ghi ở điểm inject, **lọc** ứng viên theo nhãn trước; `@Primary` chỉ còn tác dụng nếu nhóm đã lọc vẫn có nhiều bean.",
         "- **`List<T>`**: lấy tất cả, theo thứ tự `@Order`.",
         "- **`Map<String, T>`**: lấy tất cả, key là tên bean.",
         "Không có `@Primary` hay `@Qualifier` thì Spring còn một cách cuối: so **tên tham số** với tên bean. Tham số `PaymentGateway vnpay` sẽ nhận bean `vnpay`. Cách này cần class được biên dịch với cờ `-parameters` (giữ tên tham số trong file .class, plugin Spring Boot bật sẵn), và hỏng ngay khi ai đó đổi tên biến, nên hãy ghi `@Qualifier` cho rõ.",
       ],
       after: [
+        "Ví dụ để thấy trình tự lọc rồi chọn: ba cổng thanh toán, `vnpay` và `momo` cùng nhãn `@Qualifier(\"online\")` (`vnpay` thêm `@Primary`), còn `cod` có nhãn `offline`. Đã chạy (Spring Boot 3.5.16): inject `@Qualifier(\"online\") PaymentGateway` nhận `vnpay` (hai bean cùng khớp nhãn nên `@Primary` quyết định), inject `@Qualifier(\"offline\")` nhận `cod` (chỉ một bean khớp nhãn, không cần `@Primary`).",
         "**Strategy pattern** bằng Map injection: constructor nhận `Map<String, PaymentGateway> gateways`, rồi `gateways.get(channel).pay(req)` thay cho chuỗi if/else. Thêm kênh mới chỉ cần thêm một `@Component(\"shopeepay\")`, không sửa code cũ.",
       ],
       trap: {

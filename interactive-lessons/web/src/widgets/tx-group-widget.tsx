@@ -18,7 +18,7 @@ export function TxGroupWidget() {
     <ChoiceDrill
       items={ITEMS}
       choices={GROUPS}
-      summary="Debug: bật DEBUG cho JpaTransactionManager tìm dòng Creating new transaction, in isActualTransactionActive(), in getClass() xem có $$SpringCGLIB$$, xem exception có ra khỏi method và là checked hay unchecked."
+      summary="Debug: bật DEBUG cho JpaTransactionManager tìm dòng Creating new transaction (proxy mở transaction mới) hoặc Participating in existing transaction (proxy có chạy nhưng tham gia transaction của caller), in isActualTransactionActive(), in getClass() xem có $$SpringCGLIB$$, xem exception có ra khỏi method và là checked hay unchecked."
     />
   );
 }

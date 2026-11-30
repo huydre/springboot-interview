@@ -188,7 +188,8 @@ export const isolation: Lesson = {
             "Ví dụ bác sĩ trực còn có dòng để khoá. Nhưng có loại write skew mà dòng cần khoá **chưa có**.",
             "Quy tắc: phòng họp 1 không được đặt trùng khung 9 giờ. Hai người cùng đặt. Mỗi transaction chạy `SELECT ... FROM bookings WHERE room_id = 1 AND slot = '09:00'`, cùng thấy 0 dòng, rồi cùng `INSERT` một dòng mới. Thêm `FOR UPDATE` vào câu `SELECT` cũng vô ích: không có dòng nào để khoá, nên không ai phải chờ ai.",
             "Cách sửa là tạo ra một thứ để hai bên **bắt buộc đụng nhau** (gọi là materialize the conflict):",
-            "- **Khoá dòng cha**: đầu transaction chạy `SELECT id FROM rooms WHERE id = 1 FOR UPDATE`. Dòng phòng luôn tồn tại, nên mọi lượt đặt phòng 1 xếp hàng sau một khoá duy nhất, người sau đọc lại thì thấy lượt đặt của người trước. Bác sĩ trực cũng làm được vậy: khoá dòng `shifts` của ca đó thay vì từng bác sĩ.",
+            "- **Khoá dòng cha, rồi kiểm tra lại**: đầu transaction chạy `SELECT id FROM rooms WHERE id = 1 FOR UPDATE`. Dòng phòng luôn tồn tại, nên mọi lượt đặt phòng 1 xếp hàng sau một khoá duy nhất. **Sau khi có khoá**, chạy lại `SELECT ... FROM bookings WHERE room_id = 1 AND slot = '09:00'` và chỉ `INSERT` nếu khung giờ còn trống. Khoá chỉ xếp hàng, không tự từ chối ai: khoá xong mà vẫn `INSERT` vô điều kiện thì hai lượt đặt chỉ chèn lần lượt, vẫn ra hai dòng. Ví dụ đời thường: hai lễ tân dùng chung một chìa khoá sổ; người mở sau thấy ô 9 giờ đã có tên nên không ghi thêm. Bác sĩ trực cũng làm được vậy: khoá dòng `shifts` của ca đó thay vì từng bác sĩ.",
+            "Đã chạy (PostgreSQL 17, JDBC, hai kết nối cùng bắt đầu một lúc): khoá dòng `rooms` rồi **INSERT vô điều kiện** ra **2 dòng** `bookings`; khoá rồi **kiểm tra lại** ở `READ COMMITTED` ra **1 dòng**; cùng cách đó ở `REPEATABLE READ` lại ra **2 dòng**, vì snapshot đã cố định từ trước khi chờ khoá nên lần kiểm tra lại không thấy lượt đặt mới. Vậy cách khoá dòng cha cần đúng mức isolation (ở đây `READ COMMITTED`), còn `UNIQUE` thì không phụ thuộc mức nào.",
             "- **Đưa quy tắc thành ràng buộc**: `UNIQUE (room_id, slot)` thì `INSERT` thứ hai bị database từ chối, không cần khoá gì. Khung giờ chồng lấn tuỳ ý thì PostgreSQL có exclusion constraint (`EXCLUDE USING gist`).",
             "- **SERIALIZABLE kèm retry**: database tự phát hiện, như phần trên.",
           ],
@@ -208,17 +209,18 @@ COMMIT;`,
               "Khoá dòng chỉ bảo vệ dòng đã có.",
             ),
             way(
-              "Khoá dòng cha, hoặc UNIQUE",
-              `BEGIN;
+              "Khoá dòng cha rồi kiểm tra lại, hoặc UNIQUE",
+              `BEGIN;                                              -- READ COMMITTED
 SELECT id FROM rooms WHERE id = 1 FOR UPDATE;       -- dòng này luôn có
-SELECT id FROM bookings WHERE room_id = 1 AND slot = '09:00';
+SELECT 1 FROM bookings WHERE room_id = 1 AND slot = '09:00';   -- kiểm tra lại SAU khi có khoá
+-- chỉ khi 0 dòng:
 INSERT INTO bookings(room_id, slot, who) VALUES (1, '09:00', 'An');
 COMMIT;
 
 -- hoặc để database chặn:
 ALTER TABLE bookings ADD CONSTRAINT one_per_slot UNIQUE (room_id, slot);`,
               [
-                ask("Hai người chạy cùng lúc (khoá dòng cha)", ok("Người thứ hai chờ ở `rooms` cho tới khi người đầu commit, rồi đọc lại thấy đã có lượt đặt.")),
+                ask("Hai người chạy cùng lúc (khoá dòng cha)", ok("Người thứ hai chờ ở `rooms` cho tới khi người đầu commit, rồi kiểm tra lại thấy đã có lượt đặt nên không INSERT. Đã chạy: 1 dòng.")),
                 ask("Hai người chạy cùng lúc (UNIQUE)", ok("INSERT thứ hai bị từ chối vì trùng `(room_id, slot)`, ứng dụng trả 409.")),
               ],
               "Tạo một điểm mà hai transaction buộc phải đụng nhau.",
@@ -227,19 +229,19 @@ ALTER TABLE bookings ADD CONSTRAINT one_per_slot UNIQUE (room_id, slot);`,
           takeaway: {
             title: "Chuỗi nhân quả cần nhớ",
             lines: [
-              "Dòng cần kiểm tra chưa tồn tại → `FOR UPDATE` không có gì để khoá → khoá một dòng cha luôn có, hoặc đưa quy tắc vào UNIQUE / exclusion constraint.",
+              "Dòng cần kiểm tra chưa tồn tại → `FOR UPDATE` không có gì để khoá → khoá một dòng cha luôn có, rồi **kiểm tra lại sau khi có khoá** và chỉ ghi nếu còn chỗ (ở READ COMMITTED), hoặc đưa quy tắc vào UNIQUE / exclusion constraint.",
             ],
           },
           quiz: {
             question: "Quy tắc \"mỗi phòng một lượt đặt mỗi khung giờ\". Cách nào chặn chắc chắn hai lượt đặt cùng lúc ở READ COMMITTED?",
             options: [
               "`SELECT ... FROM bookings ... FOR UPDATE` rồi INSERT",
-              "Ràng buộc `UNIQUE (room_id, slot)`, hoặc khoá dòng `rooms` tương ứng bằng `FOR UPDATE` trước khi kiểm tra",
+              "Ràng buộc `UNIQUE (room_id, slot)`, hoặc khoá dòng `rooms` bằng `FOR UPDATE`, rồi kiểm tra lại khung giờ và chỉ INSERT nếu còn trống (ở READ COMMITTED)",
               "Chuyển sang REPEATABLE READ",
               "Kiểm tra hai lần trong code",
             ],
             answer: 1,
-            explain: "Dòng booking chưa có nên không khoá được. UNIQUE để database chặn, hoặc khoá dòng cha để mọi lượt đặt cùng phòng xếp hàng. REPEATABLE READ không chặn write skew.",
+            explain: "Dòng booking chưa có nên không khoá được. UNIQUE để database chặn, hoặc khoá dòng cha để mọi lượt đặt cùng phòng xếp hàng rồi kiểm tra lại và chỉ ghi nếu còn chỗ. Khoá mà INSERT vô điều kiện vẫn ra hai dòng (đã chạy). REPEATABLE READ không chặn write skew.",
           },
         },
         {
@@ -390,4 +392,11 @@ ON DUPLICATE KEY UPDATE balance = balance;`,
   ],
   modelAnswer:
     "Isolation level quyết định chặn những anomaly nào: dirty read, non-repeatable read, phantom; PostgreSQL mặc định READ COMMITTED, MySQL InnoDB REPEATABLE READ. Các DB này dùng MVCC: READ COMMITTED chụp snapshot mỗi câu lệnh, REPEATABLE READ của PostgreSQL chụp một lần nên chặn cả phantom; em đã tái hiện cả hai. Bug hay gặp thật là lost update: em đo hai người mua thì stock còn 9 thay vì 8 ở READ COMMITTED; em sửa bằng atomic UPDATE cho phép trừ đơn giản, @Version khi xung đột hiếm, FOR UPDATE khi xung đột nhiều. Write skew như ví dụ bác sĩ trực thì REPEATABLE READ không chặn được, cần SERIALIZABLE hoặc khoá có chủ đích. readOnly = true làm Hibernate bỏ dirty checking và đặt connection read-only; PostgreSQL chặn ghi còn H2 thì không, nên nó không phải cơ chế bảo mật. Và em không gọi API ngoài trong transaction.",
+  cards: [
+    { q: "PostgreSQL mặc định `READ COMMITTED`. Trong một transaction bạn đọc cùng dòng hai lần, giữa hai lần một transaction khác commit sửa dòng đó. Có thấy giá trị khác không?", a: "Có: READ COMMITTED lấy snapshot mới cho mỗi câu lệnh nên lần đọc thứ hai thấy giá trị mới (non-repeatable read). Ở REPEATABLE READ của PostgreSQL, snapshot lấy một lần cho cả transaction nên hai lần đọc giống nhau." },
+    { q: "Hai người cùng mua, đọc stock 10, cùng ghi 9. Đổi lên `REPEATABLE READ` có sửa được không?", a: "Không sửa bài toán: ở PostgreSQL, transaction thứ hai bị huỷ với `could not serialize access due to concurrent update`, nghĩa là bạn phải bắt và retry. Sửa thật bằng atomic UPDATE, `@Version` hoặc `FOR UPDATE`." },
+    { q: "Quy tắc \"mỗi phòng một lượt đặt mỗi khung giờ\", dòng booking chưa tồn tại. `SELECT ... FOR UPDATE` trên bảng booking có chặn được hai lượt đặt cùng lúc không?", a: "Không: chưa có dòng nào để khoá, cả hai cùng thấy 0 dòng rồi cùng INSERT. Chặn bằng `UNIQUE (room_id, slot)`, hoặc khoá dòng phòng rồi kiểm tra lại và chỉ INSERT nếu còn trống." },
+    { q: "Bạn khoá dòng `rooms`, kiểm tra lại khung giờ rồi mới INSERT. Cách này đúng ở READ COMMITTED. Nó còn đúng ở REPEATABLE READ không?", a: "Không chắc: đã chạy trên PostgreSQL, kiểm tra lại ở REPEATABLE READ vẫn ra 2 dòng vì snapshot đã cố định trước khi chờ khoá nên không thấy lượt đặt mới. UNIQUE thì không phụ thuộc mức isolation." },
+    { q: "`checkout()` lưu order PENDING rồi gọi cổng thanh toán mất 3 giây, tất cả trong một `@Transactional`. Vấn đề và cách sửa?", a: "Giữ connection và lock suốt thời gian chờ mạng, và rollback DB không thu hồi được tiền đã trừ. Sửa: transaction ngắn lưu PENDING, gọi thanh toán ngoài transaction với idempotency key, transaction ngắn khác cập nhật PAID hoặc FAILED, gửi email sau commit (AFTER_COMMIT hoặc outbox)." },
+  ],
 };

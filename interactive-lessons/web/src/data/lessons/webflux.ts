@@ -181,7 +181,7 @@ log("da tao Mono.just, chua subscribe");
       },
       cheat: [
         { name: "map", one: "Biến đổi đồng bộ 1 phần tử thành 1 giá trị", say: "map dùng khi hàm biến đổi trả giá trị thường, chạy ngay, không gọi I/O." },
-        { name: "flatMap", one: "Mỗi phần tử thành một Publisher, gộp kết quả, chạy song song, không giữ thứ tự", say: "flatMap dùng khi bước tiếp theo là một lời gọi bất đồng bộ trả Mono hay Flux, ví dụ gọi WebClient cho từng id." },
+        { name: "flatMap", one: "Mỗi phần tử thành một Publisher, gộp kết quả, chạy đồng thời (không tự tạo thread), không giữ thứ tự", say: "flatMap dùng khi bước tiếp theo là một lời gọi bất đồng bộ trả Mono hay Flux, ví dụ gọi WebClient cho từng id." },
         { name: "concatMap", one: "Giống flatMap nhưng chạy lần lượt, giữ thứ tự", say: "concatMap khi thứ tự quan trọng hơn tốc độ." },
         { name: "filter / take / distinct", one: "Lọc, lấy n phần tử đầu, bỏ trùng", say: "Các operator lọc giống Stream API, nhưng take còn huỷ nguồn khi đủ phần tử." },
         { name: "zip / zipWith", one: "Chờ nhiều nguồn rồi ghép kết quả", say: "Gọi song song hai service rồi ghép, giống thenCombine của CompletableFuture." },
@@ -198,6 +198,7 @@ log("da tao Mono.just, chua subscribe");
             "Dùng nhầm `map` với hàm trả Mono sẽ ra `Flux<Mono<T>>`: lời gọi bên trong không bao giờ được subscribe, nên nó không chạy.",
             "Điểm hay bị bỏ qua: `flatMap` subscribe **nhiều Publisher con cùng lúc** (mặc định tới 256), nên kết quả về theo thứ tự **xong trước về trước**, không theo thứ tự đầu vào. `concatMap` chờ từng cái xong mới tới cái sau: giữ thứ tự nhưng chạy tuần tự. `flatMap(fn, n)` giới hạn số việc chạy song song là n.",
             "Đã chạy với `Flux.just(1, 2, 3)`, phần tử i trễ `400 - i × 100` ms (phần tử 1 chậm nhất): `map` ra `[10, 20, 30]`, `flatMap` ra `[3, 2, 1]`, `concatMap` ra `[1, 2, 3]`.",
+            "Đồng thời **không** có nghĩa là `flatMap` tự cấp thread. Đã chạy (reactor-core 3.7.19, JDK 21, `main` là thread gọi): `Flux.just(1, 2).flatMap(i -> Mono.just(Thread.currentThread().getName()))` ra `[main, main]`, và `map` cũng ra `[main, main]`. Chỉ khi nguồn con tự chạy trên scheduler khác, ví dụ `Mono.delay`, thì tên thread mới đổi: cùng hình dạng nhưng `Mono.delay(...).map(x -> Thread.currentThread().getName())` ra `[parallel-1, parallel-2]`. Các số đo `Mono.delay` ở dưới chứng minh nhiều việc cùng chờ, thread do `Mono.delay` cấp chứ không phải `flatMap`.",
           ],
           compare: [
             way(
@@ -210,7 +211,7 @@ log("da tao Mono.just, chua subscribe");
                 ask("Thứ tự kết quả có giữ không?", bad("Không. Đã chạy với độ trễ khác nhau: `[3, 2, 1]`.")),
                 ask("Muốn tối đa 2 việc cùng lúc (tránh dội tải vào service khác)", ok("`flatMap(fn, 2)`. Đã đo: **518 ms** (5 đợt × 100 ms).")),
               ],
-              "Nhanh, song song, không giữ thứ tự. Nhớ giới hạn concurrency khi gọi service ngoài.",
+              "Nhanh vì nhiều việc chờ cùng lúc, không giữ thứ tự. Nhớ giới hạn concurrency khi gọi service ngoài.",
             ),
             way(
               "concatMap",
@@ -227,7 +228,7 @@ log("da tao Mono.just, chua subscribe");
           takeaway: {
             lines: [
               "Hàm trả giá trị thường: `map`. Hàm trả Mono/Flux: `flatMap`.",
-              "`flatMap` song song và không giữ thứ tự; `concatMap` giữ thứ tự nhưng tuần tự; `flatMap(fn, n)` giới hạn song song.",
+              "`flatMap` chạy đồng thời (không tự tạo thread) và không giữ thứ tự; `concatMap` giữ thứ tự nhưng tuần tự; `flatMap(fn, n)` giới hạn song song.",
             ],
           },
           quiz: {
@@ -674,7 +675,7 @@ Mono.just(1)
     { q: "Netty trong WebFlux có bao nhiêu thread event loop?", a: "Mặc định bằng số core (tối thiểu 4). Đã đếm trên máy 8 core: 8 thread reactor-http-nio." },
     { q: "Mono khác Flux?", a: "Mono phát 0 hoặc 1 phần tử, Flux phát 0 tới N phần tử. Cả hai kết thúc bằng onComplete hoặc onError." },
     { q: "\"Reactor lazy\" nghĩa là gì? Ngoại lệ hay gặp?", a: "Không subscribe thì không chạy. `Mono.just(x)` tính x ngay khi tạo; muốn trì hoãn dùng `fromCallable` hoặc `defer`." },
-    { q: "map khác flatMap khác concatMap?", a: "map: hàm trả giá trị thường. flatMap: hàm trả Mono/Flux, chạy song song, không giữ thứ tự. concatMap: như flatMap nhưng tuần tự, giữ thứ tự." },
+    { q: "map khác flatMap khác concatMap?", a: "map: hàm trả giá trị thường. flatMap: hàm trả Mono/Flux, các việc con chạy đồng thời (không tự tạo thread), không giữ thứ tự. concatMap: như flatMap nhưng tuần tự, giữ thứ tự." },
     { q: "Backpressure là gì?", a: "Subscriber gọi `request(n)` để nói chỉ nhận thêm n phần tử. Nguồn không chậm lại được thì chọn onBackpressureBuffer, Drop hoặc Latest." },
     { q: "Gọi Thread.sleep(100) trong controller WebFlux trên máy 8 core thì sao?", a: "Trần khoảng 8 × 10 = 80 request/giây (đã đo 75), và các endpoint khác dùng chung event loop cũng bị chậm theo." },
     { q: "Bắt buộc gọi code blocking trong WebFlux thì làm gì?", a: "`Mono.fromCallable(...).subscribeOn(Schedulers.boundedElastic())`, và bật BlockHound trong test để bắt chỗ còn sót." },

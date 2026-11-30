@@ -175,7 +175,7 @@ void onPlaced(OrderPlaced e) {
       scene: "testtx",
       intro: [
         "`@Transactional` trên class test rollback sau mỗi test (`@DataJpaTest` là test slice chỉ nạp phần JPA, và cũng tự rollback). Đã đo: trong test `isActive=true flaggedForRollback=true`, sau test 0 dòng; `@Commit` (giữ lại dữ liệu thay vì rollback) để lại 1 dòng.",
-        "**Bẫy 1**: save 2 lần trùng unique mà test vẫn **PASS**. Lý do: entity dùng id kiểu SEQUENCE (mặc định của `@GeneratedValue` với H2 và PostgreSQL) thì `save()` chỉ lấy id từ sequence rồi đưa entity vào persistence context, **INSERT được hoãn tới lúc flush**, mà flush thường chỉ xảy ra lúc commit. Test rollback nên không bao giờ flush, lỗi unique không bao giờ lộ ra. Gọi `em.flush()` thì ra `ConstraintViolationException`. Với id kiểu IDENTITY thì khác: INSERT chạy ngay lúc `save()` để DB sinh id, nên lỗi lộ ra ngay.",
+        "**Bẫy 1**: save 2 lần trùng unique mà test vẫn **PASS**. Lý do: entity dùng id kiểu SEQUENCE (mặc định của `@GeneratedValue` với H2 và PostgreSQL) thì `save()` chỉ lấy id từ sequence rồi đưa entity vào persistence context, **INSERT được hoãn tới lúc flush**, mà flush thường chỉ xảy ra lúc commit. Test rollback **không tự flush khi kết thúc**, nên nếu không có gì flush sớm hơn thì lỗi unique không lộ ra. Nhưng nó vẫn có thể flush trước đó: gọi `em.flush()`, hoặc (theo tài liệu Hibernate, `FlushMode.AUTO`) chạy một query có thể bị ảnh hưởng bởi các thay đổi chưa ghi. Ví dụ: hai `save()` cùng email chưa lỗi, `em.flush()` thì ra `ConstraintViolationException`. Đã chạy lại (Boot 3.5.16, PostgreSQL 17, entity id gán tay nên INSERT cũng hoãn): hai `save()` trùng email không ném gì, `em.flush()` ném `ConstraintViolationException` bọc `PSQLException`. Với id kiểu IDENTITY thì khác: INSERT chạy ngay lúc `save()` để DB sinh id, nên lỗi lộ ra ngay.",
       ],
       widget: "test-tx",
       widgetTitle: "Test trong transaction",
@@ -188,7 +188,7 @@ void onPlaced(OrderPlaced e) {
           "Vì `save()` nuốt exception",
         ],
         answer: 1,
-        explain: "Persistence context giữ INSERT lại tới flush. Test rollback không flush nên lỗi không lộ ra.",
+        explain: "Persistence context giữ INSERT lại tới flush. Test rollback không tự flush lúc kết thúc nên lỗi không lộ ra, trừ khi code hoặc test flush sớm hơn.",
       },
       parts: [
         {
@@ -206,6 +206,29 @@ void onPlaced(OrderPlaced e) {
             options: ["Không", "Có: MockMvc chạy cùng thread nên service tham gia transaction của test", "Tuỳ DB", "Chỉ khi có @Commit"],
             answer: 1,
             explain: "RANDOM_PORT qua HTTP thật chạy trên thread server nên commit thật.",
+          },
+        },
+        {
+          id: "flush-vs-commit",
+          title: "Flush khác commit",
+          intro: [
+            "Ví dụ trước: trong một transaction, `save()` một tài khoản rồi `em.flush()`. Hỏi: người khác (connection khác) đã thấy dòng đó chưa? Chưa. **Flush** là Hibernate gửi các INSERT/UPDATE đang chờ xuống DB (DB lúc đó đã kiểm tra UNIQUE, khoá ngoại), còn dữ liệu vẫn nằm trong transaction chưa kết thúc. **Commit** mới làm nó hiện ra cho mọi người, và rollback thì xoá.",
+            "Đã chạy (Spring Boot 3.5.16, PostgreSQL 17, `READ COMMITTED`, `TransactionTemplate`):",
+            "- Hai `save()` cùng email: không ném gì. `em.flush()`: ném `ConstraintViolationException` bọc `PSQLException`. Nghĩa là lỗi UNIQUE lộ ra ở **flush**, không phải ở `save()`.",
+            "- `save()` rồi `em.flush()`, rồi **một thread khác (connection khác)** đếm: **0 dòng** (chưa commit nên chưa thấy). Sau đó `setRollbackOnly()`: đếm lại ra **0**.",
+            "- `save()`, `em.flush()` rồi để transaction commit bình thường: đếm ra **1**.",
+            "Hệ quả: test rollback có thể flush sớm để bắt lỗi ràng buộc, nhưng flush không làm dữ liệu \"thật\" với người khác. Và khi flush ném lỗi, đánh dấu transaction chỉ còn rollback được: nuốt lỗi rồi để commit sẽ ra `UnexpectedRollbackException` (đã chạy, chưa gọi `setRollbackOnly` thì commit báo lỗi này).",
+          ],
+          quiz: {
+            question: "Trong một transaction, `save(account)` rồi `em.flush()`. Một connection khác (READ COMMITTED) đếm bảng ngay lúc đó. Thấy gì?",
+            options: [
+              "Thấy dòng mới, vì flush đã ghi xuống DB",
+              "Không thấy: flush chỉ gửi SQL trong transaction chưa commit, commit mới làm dòng hiện ra",
+              "Thấy dòng nhưng bị khoá",
+              "Lỗi vì hai connection cùng bảng",
+            ],
+            answer: 1,
+            explain: "Đã chạy: sau flush, trước commit, connection khác đếm 0; rollback thì vẫn 0, commit thì 1. Giả định: READ COMMITTED (hoặc cao hơn), DB không cho đọc dữ liệu chưa commit.",
           },
         },
       ],

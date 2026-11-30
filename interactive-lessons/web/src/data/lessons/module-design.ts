@@ -277,7 +277,7 @@ public class ProductService {
       },
       trap: {
         title: "Kiểm tra trùng SKU chỉ bằng code",
-        text: "`existsBySku` rồi `save` không an toàn khi hai request cùng SKU tới cùng lúc: cả hai đều thấy 'chưa có'. Ràng buộc `UNIQUE (sku)` ở DB mới là chốt chặn cuối. Nên bắt thêm `DataIntegrityViolationException` và cũng trả 409.",
+        text: "Ví dụ: hai nhân viên cùng tạo SKU `SKU-1`. `existsBySku` rồi `save` không an toàn: cả hai đều thấy 'chưa có'. Ràng buộc `UNIQUE (sku)` (tên `uk_products_sku`) ở DB mới là chốt chặn cuối. Đã chạy (Spring Boot 3.5.16, PostgreSQL 17, hai thread cùng qua `existsBySku` trước khi lưu): một request nhận 201, request kia nhận `DataIntegrityViolationException` có `getCause()` là `org.hibernate.exception.ConstraintViolationException` với `getConstraintName()` là `uk_products_sku`, và bảng chỉ có 1 dòng. Chỉ trả `409 DUPLICATE_SKU` khi đúng ràng buộc đó bị vi phạm; `DataIntegrityViolationException` còn có thể là NOT NULL hay khoá ngoại, những lỗi đó không phải 409 trùng SKU.",
       },
       quiz: {
         question: "Vì sao `@Transactional` đặt ở service?",
@@ -445,7 +445,7 @@ class ProductApiTest {
     { q: "Vì sao dùng Flyway thay `ddl-auto: update`?", a: "Migration có version, review được, chạy giống nhau ở mọi môi trường. JPA chỉ `validate` khớp bảng." },
     { q: "Các mã lỗi của API tạo sản phẩm?", a: "400 VALIDATION_FAILED kèm errors theo trường, 404 NOT_FOUND cho danh mục, 409 DUPLICATE_SKU." },
     { q: "Transaction đặt ở đâu, vì sao?", a: "Ở service, vì một nghiệp vụ gồm nhiều bước truy cập dữ liệu phải cùng thành công hoặc cùng huỷ." },
-    { q: "Kiểm tra trùng SKU bằng `existsBySku` có đủ không?", a: "Không, hai request đồng thời đều qua được. UNIQUE ở DB là chốt cuối, bắt `DataIntegrityViolationException` để trả 409." },
+    { q: "Kiểm tra trùng SKU bằng `existsBySku` có đủ không?", a: "Không, hai request đồng thời đều qua được. UNIQUE ở DB là chốt cuối: bắt `DataIntegrityViolationException`, chỉ trả 409 khi tên ràng buộc là `uk_products_sku`." },
     { q: "Sequence diagram gồm những gì?", a: "Participant (cột), message (mũi tên theo thứ tự), alt/else cho nhánh điều kiện, note cho transaction hoặc gọi ngoài." },
     { q: "Vẽ sequence diagram cho luồng nào?", a: "Luồng phức tạp hoặc rủi ro: tạo có nhiều nhánh lỗi, cập nhật đồng thời, gọi service khác. CRUD đọc đơn giản thì không cần." },
   ],

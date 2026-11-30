@@ -15,15 +15,15 @@ export const testing: Lesson = {
   subtitle:
     "Test pyramid, JUnit 5 và Mockito, @WebMvcTest và MockMvc, @MockitoBean, @DataJpaTest và bẫy H2, @SpringBootTest với Testcontainers và @ServiceConnection, và test flaky.",
   openingQuiz: {
-    question: "Native query dùng ON CONFLICT (sku) DO NOTHING. Test bằng @DataJpaTest mặc định thì sao?",
+    question: "Native query dùng ON CONFLICT (sku) DO NOTHING. Spring Boot 3.5, classpath có cả H2 và driver PostgreSQL, spring.datasource.url là URL PostgreSQL thường (không phải container test). Test @DataJpaTest mặc định thì sao?",
     options: [
-      "Pass, giống production",
-      "Lỗi cú pháp vì @DataJpaTest mặc định thay DataSource bằng H2",
+      "Pass, giống production vì URL trỏ tới PostgreSQL",
+      "Lỗi cú pháp: URL thường không được nhận diện là DB test nên Boot thay DataSource bằng H2 nhúng",
       "Bị bỏ qua",
       "Pass nhưng chậm",
     ],
     answer: 1,
-    explain: "Đã chạy: H2 ném InvalidDataAccessResourceUsageException. Trên PostgreSQL 16 qua Testcontainers, lần 1 trả 1, lần 2 trả 0 đúng ý.",
+    explain: "Đã chạy (Boot 3.5.16, PostgreSQL 17): URL thường thì DataSource thật là jdbc:h2:mem:... và native query ném InvalidDataAccessResourceUsageException. Giữ PostgreSQL khi dùng Testcontainers với @ServiceConnection (lần 1 trả 1, lần 2 trả 0), hoặc đặt replace = NONE. Chỉ đúng với mặc định Replace.NON_TEST.",
   },
   roadmap: [
     "Chặng 1: test pyramid, unit test với Mockito.",
@@ -310,7 +310,7 @@ void chuaDangNhap() throws Exception {
       title: "Phần 4: @DataJpaTest và bẫy H2",
       scene: "datajpa",
       intro: [
-        "Tầng web xong thì tới tầng dữ liệu. `@DataJpaTest` chỉ load JPA, thay DataSource bằng H2, mỗi test chạy trong transaction rồi rollback: đã thấy URL `jdbc:h2:mem:...`, test kế tiếp đếm ra 0 dòng. Gọi `em.flush(); em.clear();` để SQL chạy thật và không đọc lại object từ persistence context; quên flush thì lỗi constraint không bao giờ nổ vì test rollback.",
+        "Tầng web xong thì tới tầng dữ liệu. `@DataJpaTest` chỉ load JPA và mỗi test chạy trong transaction rồi rollback. Mặc định nó còn **có thể** thay DataSource bằng DB nhúng (H2 nếu có trên classpath): xem điều kiện ở phần nhỏ bên dưới. Với cấu hình đã đo (URL PostgreSQL thường), URL thật là `jdbc:h2:mem:...` và test kế tiếp đếm ra 0 dòng. Gọi `em.flush(); em.clear();` để SQL chạy thật và không đọc lại object từ persistence context; quên flush thì lỗi constraint không bao giờ nổ vì test rollback.",
         "Transaction của test chỉ bao phủ **thread của test**. Code `@Async` chạy ở thread khác nên không thấy transaction đó: dữ liệu nó ghi được commit thật và không bị rollback.",
         "H2 khác PostgreSQL ở nhiều chỗ:",
         "- **`ON CONFLICT`**: lỗi cú pháp trên H2 nhưng đúng trên PostgreSQL 16.",
@@ -327,6 +327,37 @@ void chuaDangNhap() throws Exception {
         answer: 1,
         explain: "Transaction của test chỉ bao phủ thread của test.",
       },
+      parts: [
+        {
+          id: "datajpa-replace",
+          title: "Khi nào @DataJpaTest đổi sang H2",
+          intro: [
+            "Ví dụ nhỏ trước: cùng một test gọi `insert into product(sku) values (:sku) on conflict (sku) do nothing`, chỉ đổi cách cấu hình DB. Đã chạy (Spring Boot 3.5.16, JDK 21, H2 do Boot quản lý phiên bản và driver PostgreSQL trên classpath, PostgreSQL 17 trong Docker), in URL của DataSource và kết quả:",
+            "- **Không đặt `spring.datasource.url`**: `jdbc:h2:mem:...`, query lỗi `InvalidDataAccessResourceUsageException`.",
+            "- **URL PostgreSQL thường** (`jdbc:postgresql://localhost:55440/lab`): vẫn `jdbc:h2:mem:...`, query lỗi.",
+            "- **`@ServiceConnection` trên `PostgreSQLContainer`**: giữ `jdbc:postgresql://...`, lần chèn đầu trả 1, lần hai trả 0.",
+            "- **URL thường kèm `@AutoConfigureTestDatabase(replace = Replace.NONE)`**: giữ PostgreSQL, trả 1 rồi 0.",
+            "- **`@ServiceConnection` kèm `replace = Replace.ANY`**: ép đổi sang `jdbc:h2:mem:...`, query lỗi.",
+            "Quy tắc theo tài liệu Boot 3.5 (`AutoConfigureTestDatabase.Replace`): mặc định là **`NON_TEST`**, tức thay DataSource bằng DB nhúng **trừ khi** nó được auto-config và đang nối tới một DB test. Boot coi là DB test: bean có `ContainerImageMetadata` (gồm Testcontainers có `@ServiceConnection` và Docker Compose), URL đặt qua `@DynamicPropertySource`, hoặc URL dùng cú pháp JDBC của Testcontainers. `AUTO_CONFIGURED` chỉ thay DataSource auto-config, `ANY` thay mọi DataSource, `NONE` không thay gì.",
+            "Hai điều cần nhớ để không dạy sai: (1) \"mặc định thay bằng H2\" chỉ đúng khi DB không được nhận diện là DB test và có DB nhúng trên classpath; (2) muốn chắc chắn thì viết tường minh `replace = NONE` hoặc dùng `@ServiceConnection`, rồi kiểm tra URL thật bằng `dataSource.getConnection().getMetaData().getURL()`.",
+          ],
+          takeaway: {
+            title: "Chuỗi nhân quả cần nhớ",
+            lines: ["Boot 3.5: DataSource không nhận diện được là DB test → thay bằng H2 nhúng → native query kiểu PostgreSQL lỗi. Dùng `@ServiceConnection` hoặc `replace = NONE` để giữ PostgreSQL."],
+          },
+          quiz: {
+            question: "Boot 3.5, @DataJpaTest, container PostgreSQL khai báo `@Container @ServiceConnection static PostgreSQLContainer<?>`, H2 vẫn có trên classpath, không đặt `replace`. DataSource trong test là gì?",
+            options: [
+              "H2 nhúng, vì @DataJpaTest luôn thay bằng H2",
+              "PostgreSQL của container, vì mặc định NON_TEST không thay DataSource đang nối DB test",
+              "Lỗi khởi động vì có hai DataSource",
+              "H2, trừ khi đặt `spring.jpa.hibernate.ddl-auto=none`",
+            ],
+            answer: 1,
+            explain: "Đã chạy: URL là jdbc:postgresql://... và ON CONFLICT chạy đúng (trả 1 rồi 0). Giả định: Boot 3.5, replace để mặc định NON_TEST; đặt replace = ANY thì vẫn bị đổi sang H2.",
+          },
+        },
+      ],
     },
     {
       id: "testcontainers",

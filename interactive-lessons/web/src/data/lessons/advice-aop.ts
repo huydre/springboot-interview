@@ -33,14 +33,44 @@ export const adviceAop: Lesson = {
       intro: [
         "`@RestControllerAdvice` gom mọi `@ExceptionHandler` về một chỗ. `ProblemDetail` (RFC 9457) có `type`, `title`, `status`, `detail`, `instance` (Spring tự điền path), content type `application/problem+json`. Đã chạy: `GET /orders/0` ra 404 `{\"title\":\"Order not found\",\"detail\":\"Order 0 not found\",\"instance\":\"/orders/0\"}`.",
         "Một handler trông như sau: `@ExceptionHandler(OrderNotFoundException.class) ProblemDetail notFound(OrderNotFoundException e)` tạo `ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage())`, rồi `setTitle(\"Order not found\")` và trả về.",
-        "Thêm `@ExceptionHandler(Exception.class)` làm lưới cuối: log đầy đủ kèm traceId ở server, trả client một thông điệp chung.",
+        "Thêm `@ExceptionHandler(Exception.class)` làm lưới cuối: log đầy đủ kèm traceId ở server, trả client một thông điệp chung. Nhưng lưới cuối này **bắt luôn** các exception mà Spring MVC đã tự map sang 400, 404, 405, 415. Hãy xem cùng 8 request trên hai cách viết advice.",
       ],
       after: [
         "Không có `@RestControllerAdvice` thì sao? Đã thử với `POST /orders` có body vi phạm `@Valid` (ví dụ `customer` rỗng): Boot mặc định trả 400 nhưng **không nói field nào sai**; bật `spring.mvc.problemdetails.enabled` thì có ProblemDetail nhưng chỉ \"Invalid request content.\"; exception nghiệp vụ không có handler thì ra **500**. Vì vậy API cho frontend vẫn phải có advice.",
       ],
       takeaway: {
-        lines: ["Exception nghiệp vụ: map ra đúng status trong một `@RestControllerAdvice`. Lỗi không lường trước: log đầy đủ kèm traceId ở server, client chỉ nhận thông điệp chung."],
+        lines: ["Exception nghiệp vụ: map ra đúng status trong một `@RestControllerAdvice`. Lỗi không lường trước: log đầy đủ kèm traceId ở server, client chỉ nhận thông điệp chung. Lưới cuối `Exception.class` phải giữ nguyên status của các lỗi Spring MVC đã tự xử lý."],
       },
+      parts: [
+        {
+          id: "problem-detail-catch-all",
+          title: "Lưới cuối làm mất status 400, 404, 405",
+          intro: [
+            "Đã chạy (Spring Boot 3.5.16, Tomcat nhúng, JDK 21, gửi bằng HTTP thật). Cùng một controller, cùng 8 request, chỉ khác advice. Advice A chỉ có hai handler: `OrderNotFound` thành 404 và `Exception.class` thành 500. Advice B giống A nhưng **kế thừa `ResponseEntityExceptionHandler`**:",
+            "- **`POST /orders` body `{\"customer\":\"\"}`** (vi phạm `@NotBlank`): A ra **500**, B ra **400**.",
+            "- **`POST /orders` body `{bad json`**: A ra **500**, B ra **400**.",
+            "- **`GET /orders/abc`** (id phải là số): A ra **500**, B ra **400**.",
+            "- **`GET /search?min=-1`** (`@RequestParam @Min(0)`): A ra **500**, B ra **400**.",
+            "- **`POST /sync`** (đường chỉ nhận GET): A ra **500**, B ra **405**.",
+            "- **`GET /nope`** (không có đường này): A ra **500**, B ra **404**.",
+            "- **`GET /orders/0`** (exception nghiệp vụ của bạn): cả hai ra **404**.",
+            "- **`GET /svc?email=%20`** (service có `@Validated`, ném `ConstraintViolationException`): cả hai ra **500**, vì chưa ai xử lý riêng.",
+            "Lý do: `@ExceptionHandler(Exception.class)` khớp mọi exception mà không handler cụ thể hơn nhận, kể cả `MethodArgumentNotValidException`, `HttpMessageNotReadableException`, `HttpRequestMethodNotSupportedException`, `NoResourceFoundException`. Không có `ResponseEntityExceptionHandler`, lưới cuối nuốt chúng thành 500, và log của bạn đầy lỗi 500 giả. `ResponseEntityExceptionHandler` có sẵn handler cho các exception đó, mỗi cái trả đúng status và `ProblemDetail`.",
+            "Cách giữ status: kế thừa `ResponseEntityExceptionHandler` (như B), hoặc trong lưới cuối kiểm tra `e instanceof ErrorResponse er` (Spring 6 cho các exception MVC implement interface này) rồi trả `er.getBody()` với `er.getStatusCode()`. Lỗi validate ở service (`ConstraintViolationException`) cần handler riêng, và hãy cân nhắc có nên trả 400 hay 500: tham số sai do client gửi thì 400, do code gọi sai thì 500.",
+          ],
+          quiz: {
+            question: "Advice chỉ có `@ExceptionHandler(Exception.class)` trả 500 và không kế thừa `ResponseEntityExceptionHandler`. Client gửi JSON hỏng tới `POST /orders`. Kết quả?",
+            options: [
+              "400 như mặc định của Spring MVC",
+              "500: lưới cuối khớp `HttpMessageNotReadableException` nên status 400 của MVC bị thay",
+              "415",
+              "Request không tới được advice",
+            ],
+            answer: 1,
+            explain: "Đã chạy: A ra 500 cho cả 6 lỗi do MVC phát hiện, B (kế thừa ResponseEntityExceptionHandler) ra 400, 405, 404 đúng. Giả định: Spring Boot 3.5.16 và chỉ có hai handler như mô tả.",
+          },
+        },
+      ],
       trap: {
         title: "Trùng handler khi kế thừa ResponseEntityExceptionHandler",
         text: "`ResponseEntityExceptionHandler` đã có sẵn handler cho các exception của Spring MVC, trong đó có `MethodArgumentNotValidException`. Khai báo thêm `@ExceptionHandler(MethodArgumentNotValidException.class)` trong cùng class là hai handler cho một exception: Spring không biết chọn cái nào và báo lỗi `Ambiguous @ExceptionHandler method` khi khởi động. Muốn tuỳ biến thì override method `handleMethodArgumentNotValid`.",
@@ -86,7 +116,7 @@ export const adviceAop: Lesson = {
           id: "validation-groups",
           title: "Validation groups và custom constraint",
           intro: [
-            "Groups giải quyết tình huống: cùng một DTO, khi tạo thì `id` phải trống, khi sửa thì `id` bắt buộc. Đánh `@NotNull(groups = OnUpdate.class) Long id`, rồi ở endpoint PUT ghi `@Validated({OnUpdate.class, Default.class})`. Đã đo: `PUT /orders/5` với body `{\"customer\":\"An\"}` trả 400 `id: must not be null`. Quên `Default.class` thì các ràng buộc không có group (như `@NotBlank customer`) bị bỏ qua.",
+            "Groups giải quyết tình huống: cùng một DTO, khi tạo thì `id` phải trống, khi sửa thì `id` bắt buộc. Đánh `@Null(groups = OnCreate.class) @NotNull(groups = OnUpdate.class) Long id`: nhóm tạo chặn `id` thừa (client tự gửi `id`), nhóm sửa chặn `id` thiếu. Ở endpoint PUT ghi `@Validated({OnUpdate.class, Default.class})`. Đã đo: `PUT /orders/5` với body `{\"customer\":\"An\"}` trả 400 `id: must not be null`. Quên `Default.class` thì các ràng buộc không có group (như `@NotBlank customer`) bị bỏ qua.",
             "**Custom constraint** như `@VnPhone` (kiểm tra số điện thoại Việt Nam) cần ba thuộc tính chuẩn `message`, `groups`, `payload`; validator nên trả `true` khi giá trị là null để `@NotNull` lo việc bắt buộc.",
           ],
           quiz: {

@@ -111,7 +111,7 @@ export const txProxy: Lesson = {
               ok: ["Trả về bình thường", "COMMIT"],
               bad: ["RuntimeException / Error", "ROLLBACK"],
             },
-            notes: ["Sau khi kết thúc, interceptor dọn ThreadLocal.", "Không thấy log `Creating new transaction` là proxy không chạy."],
+            notes: ["Sau khi kết thúc, interceptor dọn ThreadLocal.", "Proxy chạy sẽ để lại `Creating new transaction` hoặc `Participating in existing transaction`; không có dòng nào mới đáng nghi."],
             code: `@Transactional
 public void place(Order order) {
   repo.save(order);
@@ -147,10 +147,12 @@ public void place(Order order) {
         "- **`RuntimeException` hoặc `Error`**: rollback.",
         "- **Checked exception**: mặc định **vẫn commit**.",
         "Lý do: Spring giữ quy ước của EJB, coi checked là kết quả nghiệp vụ đã được báo trước mà caller sẽ tự xử lý, còn unchecked là sự cố bất ngờ nên huỷ hết.",
-        "Bật `logging.level.org.springframework.orm.jpa.JpaTransactionManager: DEBUG` để thấy `Creating new transaction with name [demo.ProbeService.inTx]: PROPAGATION_REQUIRED,ISOLATION_DEFAULT`, `Opened new EntityManager`, `Initiating transaction commit`. Không thấy dòng `Creating new transaction` là proxy không chạy.",
+        "Bật `logging.level.org.springframework.orm.jpa.JpaTransactionManager: DEBUG` để thấy `Creating new transaction with name [demo.ProbeService.inTx]: PROPAGATION_REQUIRED,ISOLATION_DEFAULT`, `Opened new EntityManager`, `Initiating transaction commit`. Proxy chạy mà method chỉ tham gia transaction đang mở thì **không** có dòng `Creating new transaction`, mà là `Participating in existing transaction`.",
+        "Ví dụ đã chạy (Spring Boot 3.5.16, DEBUG của `JpaTransactionManager`): `checkout()` có `@Transactional`, gọi `stock.reserve()` (bean khác, cũng `@Transactional`). Log ra: `Creating new transaction with name [lab.Checkout.checkout]: PROPAGATION_REQUIRED,ISOLATION_DEFAULT`, rồi `Participating in existing transaction` cho `reserve()`, và chỉ một lần `Initiating transaction commit` ở cuối `checkout()`. Trong `reserve()`, `isActualTransactionActive()` là `true` và lớp là `Stock`. Vậy muốn biết proxy có chạy không: một trong hai dòng (mở mới hoặc tham gia) phải xuất hiện cho method đó; không có dòng nào mới đáng nghi.",
+        "Một hệ quả của việc tham gia: transaction chỉ có **một** cờ rollback-only dùng chung. `stock.failInner()` ném `RuntimeException` ra khỏi proxy của nó thì log ghi `Participating transaction failed - marking existing transaction as rollback-only`. Dù `checkout()` bắt exception và trả về bình thường, lúc commit vẫn ra `UnexpectedRollbackException: Transaction silently rolled back because it has been marked as rollback-only` (đã chạy).",
       ],
       takeaway: {
-        lines: ["Unchecked (`RuntimeException`, `Error`) thì rollback, checked thì mặc định vẫn commit. Không thấy log `Creating new transaction` là proxy không chạy."],
+        lines: ["Unchecked (`RuntimeException`, `Error`) thì rollback, checked thì mặc định vẫn commit. Proxy chạy sẽ để lại log `Creating new transaction` hoặc `Participating in existing transaction`; không có dòng nào mới đáng nghi proxy bị bỏ qua."],
       },
       widget: "tx-steps",
       widgetTitle: "Đi qua từng bước",
@@ -158,7 +160,7 @@ public void place(Order order) {
         question: "getTransaction() có luôn mở transaction mới không?",
         options: ["Có", "Không: với REQUIRED mà thread đã có transaction thì chỉ tham gia (Participating in existing transaction)", "Chỉ khi readOnly", "Chỉ với JDBC"],
         answer: 1,
-        explain: "Chi tiết ở bài Propagation.",
+        explain: "Đã chạy: log Participating in existing transaction, không mở transaction mới. Chi tiết ở bài Propagation.",
       },
     },
     {
@@ -213,4 +215,11 @@ public void place(Order order) {
   ],
   modelAnswer:
     "Annotation chỉ là metadata. Spring tạo một AOP proxy bọc bean, mặc định trong Spring Boot là CGLIB, em in class ra thấy dạng OrderService$$SpringCGLIB$$. Khi gọi method qua proxy, TransactionInterceptor đọc propagation, isolation, readOnly, rồi gọi PlatformTransactionManager, với JPA là JpaTransactionManager, để lấy connection và tắt autocommit. Connection và EntityManager được bind vào ThreadLocal qua TransactionSynchronizationManager nên mọi repository trên cùng thread dùng chung transaction. Method trả về bình thường thì commit, ném RuntimeException hoặc Error thì rollback, checked exception mặc định vẫn commit. Từ đó suy ra các bẫy: this.method() không qua proxy, method private hay final không bị chặn, đổi sang thread khác như @Async thì mất transaction. Khi debug em bật log DEBUG của JpaTransactionManager.",
+  cards: [
+    { q: "Log DEBUG của `JpaTransactionManager` cho method `reserve()` chỉ có dòng `Participating in existing transaction`, không có `Creating new transaction`. Proxy có chạy không?", a: "Có: proxy chạy và method tham gia transaction `REQUIRED` đang mở bởi caller (đã chạy: `checkout()` mở transaction, `reserve()` tham gia). Chỉ khi không có dòng nào cho method đó mới nghi proxy bị bỏ qua." },
+    { q: "Method `@Transactional` lưu một dòng rồi ném `IOException` (checked). Dòng đó còn trong DB không?", a: "Còn: mặc định chỉ `RuntimeException` và `Error` làm rollback, checked exception vẫn commit. Muốn rollback thì `rollbackFor = Exception.class`, hoặc dùng business exception extends `RuntimeException`." },
+    { q: "`importOrders()` không có `@Transactional` gọi `this.importOne(row)` có `@Transactional`. Mỗi dòng có transaction riêng không?", a: "Không: `this` là object gốc nên lời gọi bỏ qua proxy (`active=false`). Tách `importOne` sang bean khác, hoặc dùng `TransactionTemplate`." },
+    { q: "Method `@Async` được gọi ngay trong `@Transactional` lưu đơn. Worker đọc `findById` ra rỗng. Vì sao, và khởi động việc đó lúc nào cho đúng?", a: "Worker chạy trên thread khác nên có transaction riêng và không thấy dòng chưa commit (đã chạy: `found=false`). Chỉ khởi động sau khi transaction lưu đơn đã commit, ví dụ `@TransactionalEventListener(phase = AFTER_COMMIT)`; cần chắc chắn không mất việc thì dùng outbox." },
+    { q: "Method trong transaction ném `RuntimeException`, nhưng caller bắt và nuốt. Method đó tham gia transaction của caller. Điều gì xảy ra lúc caller commit?", a: "Transaction chung đã bị đánh dấu rollback-only khi exception đi qua proxy của method kia, nên commit bị từ chối: `UnexpectedRollbackException`. Nuốt exception ở nơi gọi không bỏ được cờ này." },
+  ],
 };

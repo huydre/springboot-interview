@@ -18,12 +18,12 @@ export const autoConfig: Lesson = {
     question: "Bạn tự khai báo @Bean ObjectMapper. Bean ObjectMapper mặc định của Boot thì sao?",
     options: [
       "Hai bean cùng tồn tại, lỗi NoUnique",
-      "Không được tạo nữa vì @ConditionalOnMissingBean; spring.jackson.* trong yml cũng không còn áp dụng",
+      "Không được tạo nữa vì @ConditionalOnMissingBean; mapper tự new thì spring.jackson.* không áp dụng, mapper dựng từ builder của Boot thì vẫn áp dụng",
       "Bean của Boot đè bean của bạn",
       "Boot gộp hai cấu hình",
     ],
     answer: 1,
-    explain: "Đã đo: context chỉ còn 1 ObjectMapper tên myMapper. Chỉ muốn chỉnh thêm thì dùng Jackson2ObjectMapperBuilderCustomizer.",
+    explain: "Đã đo: context chỉ còn 1 ObjectMapper tên myMapper. Mapper tự new thì không nhận spring.jackson.*; dựng bằng Jackson2ObjectMapperBuilder của Boot thì có. Chỉ muốn chỉnh thêm thì dùng Jackson2ObjectMapperBuilderCustomizer.",
   },
   roadmap: [
     "Chặng 1: Boot là gì, @SpringBootApplication, auto-configuration.",
@@ -67,11 +67,16 @@ export const autoConfig: Lesson = {
         "Chạy `--debug` để có `CONDITIONS EVALUATION REPORT` (Positive matches, Negative matches, Exclusions, Unconditional classes), ví dụ `DataSourceAutoConfiguration: @ConditionalOnClass did not find required class`. Có Actuator thì xem ở `/actuator/conditions`. Viết thư viện nội bộ: class `@AutoConfiguration` có `@ConditionalOnMissingBean` để người dùng override, đăng ký trong file `.imports`, đừng dựa vào component scan.",
       ],
       after: [
-        "Quay lại câu hỏi mở đầu: bạn khai báo `@Bean ObjectMapper myMapper()`. Auto-config của Jackson được xử lý **sau** bean của bạn, nên `@ConditionalOnMissingBean` nhìn thấy `myMapper` và nhường: Boot không tạo `ObjectMapper` của nó nữa, và các cấu hình `spring.jackson.*` trong yml cũng mất tác dụng theo. Đã đo: context chỉ còn 1 `ObjectMapper` tên `myMapper`.",
+        "Quay lại câu hỏi mở đầu: bạn khai báo `@Bean ObjectMapper myMapper()`. Auto-config của Jackson được xử lý **sau** bean của bạn, nên `@ConditionalOnMissingBean` nhìn thấy `myMapper` và nhường: Boot không tạo `ObjectMapper` của nó nữa. Đã đo: context chỉ còn 1 `ObjectMapper` tên `myMapper`.",
+        "Vậy `spring.jackson.*` có mất tác dụng không thì tuỳ mapper của bạn được tạo thế nào: `spring.jackson.*` được áp vào `Jackson2ObjectMapperBuilder` của Boot, không áp vào mapper bạn tự `new`. Đã chạy (Spring Boot 3.5.16, `ApplicationContextRunner` với `JacksonAutoConfiguration`, đặt `spring.jackson.serialization.indent-output=true`, in `Map.of(\"a\", 1)`):",
+        "- **Không khai báo mapper**: mapper của Boot, ra có xuống dòng và thụt lề (`{\\n  \"a\" : 1\\n}`).",
+        "- **`@Bean ObjectMapper myMapper() { return new ObjectMapper(); }`**: ra `{\"a\":1}`, cấu hình `spring.jackson.*` không có tác dụng.",
+        "- **`@Bean ObjectMapper myMapper(Jackson2ObjectMapperBuilder b) { return b.build(); }`**: vẫn có thụt lề, vì mapper dựng từ builder đã nạp `spring.jackson.*`.",
+        "Nói gọn: bean `ObjectMapper` của bạn thay mapper mặc định, nhưng vẫn hưởng cấu hình Jackson của Boot nếu bạn dựng nó bằng builder của Boot.",
       ],
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
-        lines: ["Auto-config chạy sau bean của bạn → `@ConditionalOnMissingBean` thấy bean của bạn → Boot nhường, kéo theo cấu hình `spring.*` liên quan mất tác dụng."],
+        lines: ["Auto-config chạy sau bean của bạn → `@ConditionalOnMissingBean` thấy bean của bạn → Boot nhường. `spring.jackson.*` chỉ còn tác dụng nếu bạn dựng mapper từ builder của Boot, không phải `new ObjectMapper()`."],
       },
       widget: "auto-config",
       widgetTitle: "Starter tự viết và @ConditionalOnMissingBean",

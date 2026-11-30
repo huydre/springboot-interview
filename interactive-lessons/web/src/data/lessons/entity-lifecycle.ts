@@ -325,11 +325,13 @@ List<Order> findMine(Long customerId, String status);`,
             explain: "`Page` cần tổng số dòng nên chạy thêm câu đếm. Lấy 21 dòng là cách của `Slice`.",
           },
           after: [
-            "Spring Data tự sinh câu đếm từ query của bạn. Với `@Query` có `join fetch` hay JOIN phức tạp, câu đếm tự sinh có thể sai hoặc chậm, nên khai báo riêng: `@Query(value = \"select o from Order o join fetch o.items where o.customerId = :id\", countQuery = \"select count(o) from Order o where o.customerId = :id\")`.",
+            "Spring Data tự sinh câu đếm từ query của bạn. Với `@Query` có JOIN, câu đếm tự sinh có thể sai hoặc chậm, nên khai báo `countQuery` riêng. Nhưng **`join fetch` một collection kèm `Pageable` thì `countQuery` riêng cũng không cứu được**.",
+            "Ví dụ: đơn A không có item, đơn B có hai item, màn hình muốn liệt kê cả hai. Query dữ liệu `select o from Ord o join fetch o.items` là inner join nên **bỏ đơn A**; `countQuery = \"select count(o) from Ord o\"` lại đếm cả A. Đã chạy (Boot 3.5.16, Hibernate 6.6, PostgreSQL 17), `PageRequest.of(n, 1)`: trang 0 ra `[B]` với `totalElements=2`, trang 1 ra `[]`; trang và tổng không khớp. Log còn có `HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory`: Hibernate tải **cả** kết quả vào bộ nhớ rồi mới cắt trang, nên bảng lớn thì tốn RAM.",
+            "Cách sửa: lấy **trang ID đơn hàng trước**, rồi tải item của các đơn trong trang. Đã chạy: `select o.id from Ord o order by o.id` phân trang ra `[A, B]` với `total=2`, rồi `select distinct o from Ord o left join fetch o.items where o.id in :ids` ra `A:0` và `B:2`, nên trang và tổng cùng tính cả A lẫn B.",
             "Trang đầu có ít dòng hơn `size` thì Spring Data biết luôn tổng số và bỏ qua câu đếm.",
           ],
           takeaway: {
-            lines: ["`Page` = dữ liệu + câu `count(*)`. `Slice` = lấy `size + 1` dòng, không đếm. Query có JOIN thì tự viết `countQuery`."],
+            lines: ["`Page` = dữ liệu + câu `count(*)`. `Slice` = lấy `size + 1` dòng, không đếm. Query có JOIN thì tự viết `countQuery`; `join fetch` collection kèm `Pageable` thì lấy trang ID trước rồi mới tải item."],
           },
           quiz: {
             question: "App mobile có danh sách cuộn vô tận, không hiện tổng số trang. Kiểu trả về nào hợp nhất?",
@@ -534,4 +536,12 @@ Page<Product> page = repo.findAll(spec,
   ],
   modelAnswer:
     "JPA là specification, Hibernate là implementation sinh SQL, Spring Data JPA là lớp repository bên trên. Entity có bốn trạng thái: transient, managed, detached, removed; chỉ managed mới được dirty checking, và khi tắt OSIV thì entity thành detached ngay lúc transaction kết thúc. Persistence context là first-level cache sống theo transaction: em đo hai lần findById trong cùng transaction chỉ một query và cùng một instance. Khi load, Hibernate chụp snapshot; lúc flush so field và sinh UPDATE, nên sửa entity managed không cần gọi save. save gọi persist nếu entity mới, ngược lại gọi merge, mà merge trả về một bản managed khác nên phải dùng giá trị trả về; với id tự gán thì save còn SELECT trước. Flush chạy trước commit, trước query liên quan và khi gọi flush, nên bắt lỗi constraint quanh save thường không được, phải saveAndFlush.",
+  cards: [
+    { q: "Entity đang managed trong một `@Transactional`. Bạn gọi `setStatus(...)` rồi return, không gọi `save`. Có UPDATE không, và khi nào thì KHÔNG có?", a: "Có: dirty checking so entity với bản chụp lúc load và sinh 1 UPDATE khi flush hoặc commit. Không có UPDATE nếu giá trị gán trùng giá trị cũ, nếu method là `readOnly = true`, hoặc nếu entity đã detached (không còn trong persistence context)." },
+    { q: "Trong cùng một `@Transactional`, gọi `findById(1)` hai lần. Rồi so với hai lần gọi khi không có transaction bao ngoài. Mấy query mỗi trường hợp?", a: "Trong cùng transaction: 1 query, hai lần trả cùng một instance (first-level cache sống theo persistence context). Không có transaction bao ngoài: 2 query và hai object khác nhau, vì mỗi lần gọi mở persistence context riêng (giả định OSIV tắt)." },
+    { q: "Màn hình danh sách 1000 đơn chỉ hiện mã, trạng thái, tổng tiền. Trả `List<Order>` hay projection/DTO?", a: "Projection hoặc DTO. `List<Order>` đưa 1000 entity vào persistence context và chụp 1000 snapshot cho dirty checking mà không ai sửa. Màn chỉ đọc thì lấy đúng ba cột." },
+    { q: "App có danh sách cuộn vô tận, không hiện \"Trang 3/120\". Trả `Page<T>` hay `Slice<T>`?", a: "`Slice<T>`: lấy `size + 1` dòng để biết còn trang sau, không chạy câu `count(*)`. Chỉ dùng `Page<T>` khi giao diện cần tổng số trang." },
+    { q: "Cần phân trang đơn kèm items, trong đó có đơn không có item. Viết `join fetch o.items` kèm `Pageable` có được không?", a: "Không nên. Đã chạy: inner join bỏ đơn rỗng, `countQuery` riêng vẫn đếm đơn rỗng nên trang và tổng lệch, và Hibernate cảnh báo `applying in memory` (cắt trang trong RAM). Lấy trang ID đơn hàng trước, rồi tải items của các đơn trong trang." },
+    { q: "Test `@Transactional` lưu hai entity trùng cột UNIQUE (id gán tay) mà test PASS. Muốn test bắt được lỗi thì làm gì?", a: "Gọi `em.flush()` trước khi kết thúc. INSERT bị hoãn tới flush, và test rollback không tự flush lúc kết thúc nên DB chưa kiểm tra UNIQUE. Flush thì lỗi ném ra ngay." },
+  ],
 };

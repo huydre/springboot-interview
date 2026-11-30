@@ -241,7 +241,7 @@ export const mavenBasics: Lesson = {
       intro: [
         "**Scope** quyết định dependency có mặt ở giai đoạn nào: lúc biên dịch, lúc chạy, lúc test, và có đi vào jar cuối cùng hay không. Mặc định là `compile`. Năm scope cần biết:",
         "- **compile** (mặc định): có ở mọi giai đoạn và có trong jar. Ví dụ `spring-boot-starter-web`.",
-        "- **provided**: cần lúc biên dịch nhưng **môi trường chạy cung cấp sẵn**, nên không đóng gói. Ví dụ API servlet khi chạy trên Tomcat bên ngoài.",
+        "- **provided**: cần lúc biên dịch nhưng **nơi chạy được kỳ vọng cấp sẵn**, nên Maven không đưa nó vào classpath chạy thường và thường không đóng gói. Ví dụ API servlet khi chạy trên Tomcat bên ngoài. Riêng Spring Boot có ngoại lệ: lệnh `repackage` của plugin Boot với packaging `war` vẫn đưa thư viện `provided` vào thư mục `WEB-INF/lib-provided` của WAR chạy được bằng `java -jar` (ví dụ Tomcat nhúng), để chạy được cả hai kiểu. Đã chạy: `spring-boot-starter-tomcat` scope `provided`, Boot 3.5.16, `package` ra WAR có thư mục `WEB-INF/lib-provided` chứa 3 jar: `tomcat-embed-core-10.1.55`, `tomcat-embed-el-10.1.55`, `tomcat-embed-websocket-10.1.55`.",
         "- **runtime**: không cần lúc biên dịch, chỉ cần lúc chạy. Ví dụ driver `postgresql`: code chỉ gọi JDBC chung chứ không import class của driver.",
         "- **test**: chỉ có khi biên dịch và chạy test, **không** vào jar. Ví dụ `spring-boot-starter-test`, `h2`.",
         "- **import**: chỉ dùng trong `dependencyManagement` với `type pom` để nhập một BOM (Phần 2).",

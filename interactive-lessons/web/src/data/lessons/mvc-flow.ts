@@ -92,18 +92,50 @@ export const mvcFlow: Lesson = {
       widgetTitle: "Ba request, thứ tự thật",
       after: [
         "Kết quả đã in: request (1) đi đủ các bước. Request (2) thì `postHandle` bị bỏ qua, `@RestControllerAdvice` trả 404. Request (3) thì aspect và controller không chạy, vì validate xảy ra lúc HandlerAdapter chuẩn bị tham số, trước khi gọi method; `@RestControllerAdvice` trả 400. `afterCompletion` nhận `ex=null` khi exception đã được `@ExceptionHandler` xử lý, nên muốn đếm lỗi thì dựa vào status của response.",
-        "`afterCompletion` chạy sau khi xử lý xong, kể cả khi có exception (miễn `preHandle` của chính interceptor đó đã trả `true`), còn `postHandle` thì bị bỏ qua khi có exception. Vì vậy `afterCompletion` là chỗ chắc chắn để dọn `ThreadLocal`.",
+        "`afterCompletion` chạy sau khi xử lý xong, kể cả khi có exception (miễn `preHandle` của chính interceptor đó đã trả `true`), còn `postHandle` thì bị bỏ qua khi có exception. Vì vậy với request **đồng bộ** (controller trả kết quả ngay trên worker thread), `afterCompletion` là chỗ chắc chắn để dọn `ThreadLocal`. Request không đồng bộ thì khác, xem phần nhỏ bên dưới.",
       ],
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
         lines: ["`@Valid` chạy lúc HandlerAdapter chuẩn bị tham số → body sai thì dừng trước khi gọi method → controller và aspect quanh controller không chạy, Filter và `preHandle` vẫn chạy."],
       },
       quiz: {
-        question: "Code dọn ThreadLocal sau mỗi request nên đặt ở đâu trong Interceptor?",
+        question: "Request đồng bộ: controller xong ngay trên worker thread. Code dọn ThreadLocal sau mỗi request nên đặt ở đâu trong Interceptor?",
         options: ["preHandle", "postHandle", "afterCompletion, vì postHandle bị bỏ qua khi có exception", "Không đặt được"],
         answer: 2,
-        explain: "afterCompletion chạy cả khi có exception, còn postHandle thì không.",
+        explain: "afterCompletion chạy cả khi có exception, còn postHandle thì không. Điều kiện: request đồng bộ, vì thread chạy afterCompletion cũng là thread đã chạy preHandle.",
       },
+      parts: [
+        {
+          id: "flow-async",
+          senior: true,
+          title: "Request bất đồng bộ: dọn ThreadLocal ở đâu",
+          intro: [
+            "Ví dụ nhỏ trước. Controller trả `Callable<String>` thay vì `String`: Tomcat nhả worker thread ngay (về pool để nhận request khác), một thread khác (`task-1`) chạy `Callable`, xong thì Tomcat cấp một worker thread nữa để ghi response. Interceptor đặt `MDC` (map log riêng của từng thread, thường chứa request id) ở `preHandle` và chỉ dọn ở `afterCompletion`.",
+            "Đã chạy (Spring Boot 3.5.16, Tomcat nhúng, JDK 21, Tomcat 3 thread, interceptor in tên thread và MDC). Request đồng bộ `GET /sync`: `preHandle` và `afterCompletion` cùng chạy trên `exec-1`. Request `GET /async`:",
+            "- **`preHandle`** (dispatch `REQUEST`) trên `exec-2`: MDC đặt `r-async`.",
+            "- **`afterConcurrentHandlingStarted`** trên `exec-2`: MDC vẫn là `r-async`, thread sắp về pool.",
+            "- **`Callable`** chạy trên `task-1`: MDC là `null`, vì MDC nằm ở thread khác.",
+            "- **`preHandle` lần hai** (dispatch `ASYNC`) và **`afterCompletion`** trên `exec-3`, dọn MDC của `exec-3`.",
+            "`exec-2` không bao giờ được dọn. Bốn request đồng bộ chạy sau đó: request rơi vào `exec-2` thấy ngay `mdcOnEntry=r-async`, tức là nhãn của request trước còn dính vào thread, và log của request mới sẽ mang sai request id.",
+            "Cách sửa: dùng `AsyncHandlerInterceptor`, dọn `ThreadLocal` của thread ban đầu trong `afterConcurrentHandlingStarted`, và dọn của thread cuối trong `afterCompletion`. Muốn log trong `task-1` có request id thì truyền nó vào task một cách tường minh (ví dụ `TaskDecorator` hoặc copy giá trị rồi set lại trong task), không trông chờ ThreadLocal tự đi theo.",
+          ],
+          takeaway: {
+            title: "Chuỗi nhân quả cần nhớ",
+            lines: ["Request async nhả thread ban đầu ở `afterConcurrentHandlingStarted` → `afterCompletion` chạy trên thread khác → MDC của thread ban đầu dính sang request sau nếu không dọn ở đó."],
+          },
+          quiz: {
+            question: "Controller trả `Callable`. Interceptor đặt MDC ở `preHandle` (thread A) và chỉ dọn ở `afterCompletion`. Request đó xong, điều gì được quan sát?",
+            options: [
+              "Mọi thứ sạch, vì afterCompletion luôn chạy",
+              "afterCompletion có thể chạy trên thread B nên chỉ dọn thread B; thread A vẫn mang MDC cũ, request sau rơi vào A sẽ thấy nó",
+              "preHandle không chạy với Callable",
+              "MDC tự copy sang task-1 nên log trong Callable có request id",
+            ],
+            answer: 1,
+            explain: "Đã chạy: exec-2 chạy preHandle, exec-3 chạy afterCompletion, exec-2 giữ r-async, và Callable trên task-1 thấy MDC null. Dọn ở afterConcurrentHandlingStarted (AsyncHandlerInterceptor) cho thread ban đầu.",
+          },
+        },
+      ],
     },
     {
       id: "components",
