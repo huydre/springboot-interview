@@ -157,6 +157,7 @@ export const security: Lesson = {
 spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks`,
               [
                 ask("Verify chữ ký, `exp`, chặn `alg: none`", ok("`BearerTokenAuthenticationFilter` và `JwtDecoder` làm sẵn, thuật toán cố định theo cấu hình.")),
+                ask("Kiểm tra `iss` và `aud`", bad("Chỉ khai `jwk-set-uri` thì decoder mặc định chỉ kiểm tra chữ ký và thời hạn. Cần khai thêm `issuer-uri` (kiểm tra `iss`) và `spring.security.oauth2.resourceserver.jwt.audiences` (kiểm tra `aud`), theo tài liệu Spring Boot và Spring Security; hai dòng cấu hình này chưa được chạy trong bài. Mẫu viết bằng code đã chạy ở bài OAuth2 và OIDC.")),
                 ask("Token sai thì trả gì", ok("401 kèm header `WWW-Authenticate`, đi qua `AuthenticationEntryPoint`.")),
                 ask("Đọc claim `roles` thành `ROLE_`", ok("Cấu hình `JwtGrantedAuthoritiesConverter` (Phần 2).")),
               ],
@@ -196,7 +197,7 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
         "- **Authorization**: bạn được làm gì (role, permission), thất bại ra **403**.",
         "Login bằng password: `AuthenticationManager` → `DaoAuthenticationProvider` → `UserDetailsService` + `PasswordEncoder`.",
         "Spring Security 6 đã xoá `WebSecurityConfigurerAdapter`. Giờ bạn khai báo một bean `SecurityFilterChain` bằng lambda DSL. Các dòng cấu hình hay gặp cho một REST API:",
-        "- **`csrf.disable()`**: API dùng Bearer token thì không bị CSRF (lý do ở Phần 6).",
+        "- **`csrf.disable()`**: chỉ an toàn cho đường API không nhận thông tin xác thực mà browser tự gửi (cookie). API chỉ nhận `Authorization: Bearer` do app gắn thì tắt được; endpoint nào còn nhận cookie (ví dụ refresh token) thì giữ CSRF (lý do ở Phần 6).",
         "- **`sessionCreationPolicy(STATELESS)`**: server không tạo HTTP session; mỗi request tự mang token để xác thực.",
         "- **`requestMatchers(...)`** theo thứ tự: rule đầu tiên khớp thắng, nên rule cụ thể đặt trước, `anyRequest()` đặt cuối.",
         "- **`oauth2ResourceServer(o -> o.jwt(...))`**: bật `BearerTokenAuthenticationFilter`, đọc header `Authorization: Bearer <token>` và verify JWT.",
@@ -226,7 +227,7 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
             "Đổi qua đổi lại:",
             "- **Thu hồi**: session xoá ở server là hết hiệu lực ngay; JWT còn sống tới khi hết hạn, trừ khi thêm blacklist.",
             "- **Mở rộng**: session cần kho chung (Redis); JWT thì instance nào cũng verify được bằng key.",
-            "- **CSRF**: session đi bằng cookie nên phải chống CSRF; JWT gửi trong header `Authorization` thì không.",
+            "- **CSRF**: session đi bằng cookie nên phải chống CSRF; JWT gửi trong header `Authorization` do app tự gắn thì browser không tự gửi, còn JWT để trong cookie thì CSRF quay lại.",
             "- **Kích thước**: cookie session chỉ là một id ngắn; JWT mang theo claim nên to hơn.",
             "Chọn: web app một domain (render ở server, hoặc SPA đi qua backend của chính nó) thì session là đủ và thu hồi dễ. API cho mobile, cho đối tác, hay nhiều service cùng verify thì JWT.",
             "`sessionCreationPolicy` quyết định Spring Security có tạo session không: mặc định `IF_REQUIRED` (tạo khi cần), API dùng `STATELESS`.",
@@ -264,6 +265,7 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
         "Các bẫy hay gặp:",
         "- **Dữ liệu cá nhân trong payload**: email, số điện thoại ai cũng đọc được.",
         "- **Token quá to**: gửi kèm mọi request.",
+        "- **Chỉ kiểm tra chữ ký**: chữ ký đúng chỉ nói token do khoá đó ký. Token vẫn phải đúng `iss` (server nào cấp), đúng `aud` (dành cho API này) và còn hạn `exp`. Một token hợp lệ của dịch vụ khác, ký bởi cùng authorization server, sẽ qua bước chữ ký nếu bạn bỏ qua `aud`.",
         "- **Tin `alg` do token tự khai**: kẻ tấn công ghi `alg: none` để bỏ chữ ký, hoặc đổi thuật toán để lừa server. Decoder của Spring cố định thuật toán, xem thêm bài OAuth2 và OIDC.",
         "- **Secret HS256 ngắn**: bị brute-force offline.",
         "- **Role cũ trong token cũ**: đổi role của user thì token cũ vẫn mang role cũ tới khi hết hạn. Giữ access token ngắn, thu hồi bằng blacklist `jti` (claim chứa id duy nhất của từng token) hoặc token version.",
@@ -346,11 +348,11 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
       title: "Phần 6: CORS và CSRF",
       scene: "cors",
       intro: [
-        "Phần 2 tắt CSRF cho API Bearer. Để hiểu vì sao, cần tách ba khái niệm hay bị nhầm:",
+        "Phần 2 tắt CSRF cho đường API chỉ nhận Bearer. Để hiểu điều kiện đó, cần tách ba khái niệm hay bị nhầm:",
         "- **Origin**: scheme + host + port, ví dụ `https://shop.vn:443`; khác một trong ba là khác origin.",
         "- **CORS**: cơ chế browser **cho phép** JS ở origin A đọc response từ origin B, dựa vào header server trả.",
         "- **CSRF**: **tấn công** lợi dụng browser tự gửi cookie.",
-        "Bearer token không bị CSRF vì browser không tự gửi; token trong cookie thì CSRF quay lại.",
+        "Điều quyết định CSRF là **browser có tự gắn credential vào request hay không**, không phải tên loại token. Header `Authorization: Bearer` do code của app gắn nên trang khác không dùng được; cookie thì browser tự gửi, kể cả JWT nằm trong cookie.",
         "Request có header tự thêm như `Authorization` không còn là \"simple request\", nên trước khi gửi thật, browser hỏi server bằng một request `OPTIONS` gọi là **preflight**: origin này, method này, header này có được phép không.",
       ],
       predict: {
@@ -370,7 +372,7 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
         "Đã quan sát: preflight từ origin được phép ra 200 dù không có token, vì `CorsFilter` đứng trước filter xác thực; origin lạ ra 403 `Invalid CORS request`. Quên `.cors()` trong Security thì preflight chết 401 và `@CrossOrigin` ở controller vô dụng. `allowedOrigins(\"*\")` cùng `allowCredentials(true)` bị spec cấm.",
       ],
       takeaway: {
-        lines: ["Bearer token trong header thì không bị CSRF. Token trong cookie thì phải chống CSRF."],
+        lines: ["Credential do app gắn tay (header `Authorization`) thì không bị CSRF. Credential browser tự gửi (cookie) thì phải chống CSRF, dù bên trong là session hay JWT."],
       },
       quiz: {
         question: "CORS có chặn được kẻ tấn công gọi API bằng curl không?",
@@ -384,9 +386,13 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
           senior: true,
           title: "Chống CSRF khi đăng nhập bằng cookie",
           intro: [
-            "Ta đã biết Bearer token trong header thì không bị CSRF. Còn app dùng session cookie, hoặc để JWT trong cookie `HttpOnly`, thì chống thế nào?",
+            "Ta đã biết credential do app gắn tay vào header thì không bị CSRF. Còn app dùng session cookie, hoặc để JWT hay refresh token trong cookie `HttpOnly`, thì chống thế nào?",
             "Tấn công: bạn đang đăng nhập `bank.vn`. Trang `evil.com` có một form ẩn tự submit `POST https://bank.vn/transfer`. Browser tự gắn cookie của `bank.vn`, server thấy session hợp lệ và chuyển tiền. `evil.com` không đọc được response, nhưng nó không cần đọc.",
-            "Bốn điều nên làm cùng nhau:",
+            "Một hệ thống thật thường có **cả hai luồng**, nên quyết định theo từng endpoint chứ không theo cả ứng dụng:",
+            "- **`/api/orders`**: chỉ nhận `Authorization: Bearer` do SPA gắn. Browser không tự gửi header này, nên tắt CSRF ở chain này là an toàn.",
+            "- **`/auth/refresh`**: nhận refresh token trong cookie `HttpOnly`. Browser tự gửi cookie, nên endpoint này vẫn phải có CSRF token.",
+            "Cách làm trong Spring Security là hai `SecurityFilterChain`, mỗi chain có `securityMatcher` riêng (xem hai đoạn code bên dưới). Điều kiện tắt CSRF là **chain đó không chấp nhận cookie làm cách xác thực**; chỉ cần một endpoint trong chain đọc cookie là điều kiện hỏng.",
+            "Bốn điều nên làm cho endpoint nhận cookie, dùng cùng nhau:",
             "- **CSRF token**: server cấp một chuỗi ngẫu nhiên, mỗi request đổi dữ liệu phải gửi lại chuỗi đó trong header hoặc field của form. `evil.com` không đọc được chuỗi này (same-origin policy), nên request giả thiếu token và bị 403. Spring Security bật sẵn khi bạn không gọi `csrf.disable()`.",
             "- **SPA đọc token từ cookie**: `CookieCsrfTokenRepository.withHttpOnlyFalse()` đặt token vào cookie `XSRF-TOKEN` mà JS đọc được, JS gửi lại trong header `X-XSRF-TOKEN`. Spring Security 7 gom sẵn thành `csrf(c -> c.spa())`; bản 6.x cấu hình tay theo mục SPA trong tài liệu.",
             "- **Cookie `SameSite`**: `Lax` không gửi cookie theo request POST từ site khác, nhưng vẫn gửi khi người dùng bấm link (GET). `Strict` không gửi trong mọi request từ site khác.",
@@ -398,19 +404,60 @@ spring.security.oauth2.resourceserver.jwt.jwk-set-uri: https://auth.shop.vn/jwks
           },
           takeaway: {
             lines: [
-              "Cookie thì browser tự gửi → cần CSRF token (cộng `SameSite`). Token trong header `Authorization` thì không tự gửi → `csrf.disable()` an toàn.",
+              "Cookie thì browser tự gửi → endpoint đó cần CSRF token (cộng `SameSite`). Chain chỉ nhận header `Authorization` do app gắn thì browser không tự gửi → `csrf.disable()` cho chain đó là an toàn.",
+              "Quyết định theo điều kiện \"endpoint có đọc cookie xác thực không\", không theo tên loại token.",
             ],
           },
+          widgetTitle: "Hai luồng, hai cấu hình",
+          compare: [
+            way(
+              "Tắt CSRF cho cả ứng dụng",
+              `http.csrf(c -> c.disable())
+    .authorizeHttpRequests(a -> a.anyRequest().authenticated());
+// /api/orders (Bearer) và /auth/refresh (cookie) cùng chain`,
+              [
+                ask("`/api/orders` nhận Bearer", ok("An toàn: browser không tự gắn header `Authorization`.")),
+                ask("`/auth/refresh` nhận cookie", bad("Trang khác tạo được POST tới endpoint này và browser tự gắn cookie. `SameSite` giảm nguy cơ nhưng không thay CSRF token (xem bẫy cùng site bên dưới).")),
+              ],
+              "Một dòng tắt CSRF che luôn endpoint dùng cookie.",
+            ),
+            way(
+              "Tách hai chain theo cách xác thực",
+              `@Bean @Order(1)
+SecurityFilterChain bearerApi(HttpSecurity http) throws Exception {
+  return http.securityMatcher("/api/**")
+      .csrf(c -> c.disable())                      // chain này không đọc cookie
+      .sessionManagement(s -> s.sessionCreationPolicy(STATELESS))
+      .authorizeHttpRequests(a -> a.anyRequest().authenticated())
+      .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+      .build();
+}
+
+@Bean @Order(2)
+SecurityFilterChain cookieEndpoints(HttpSecurity http) throws Exception {
+  return http.securityMatcher("/auth/**")          // CSRF giữ mặc định
+      .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+      .build();
+}`,
+              [
+                ask("Đã chạy: `POST /api/orders` kèm Bearer, không CSRF token", ok("200.")),
+                ask("Đã chạy: `POST /api/orders` không Bearer", ok("401.")),
+                ask("Đã chạy: `POST /auth/refresh` kèm cookie, không CSRF token", ok("403: `CsrfFilter` chặn.")),
+                ask("Đã chạy: `POST /auth/refresh` kèm cookie và CSRF token", ok("200.")),
+              ],
+              "Mỗi chain khai báo đúng cách xác thực của nó. Kết quả chạy bằng MockMvc, Spring Security 6.5.11, JDK 21; endpoint `/auth/refresh` ở đây là mẫu tối giản, chưa kiểm tra refresh token thật.",
+            ),
+          ],
           quiz: {
-            question: "SPA đăng nhập bằng session cookie, backend Spring Security đã `csrf.disable()` \"cho tiện\". Rủi ro là gì?",
+            question: "Backend có `/api/orders` chỉ nhận Bearer và `/auth/refresh` nhận refresh token trong cookie. Cấu hình `csrf.disable()` cho cả ứng dụng \"cho tiện\". Rủi ro nằm ở đâu?",
             options: [
               "Không có rủi ro vì đã dùng HTTPS",
-              "Trang khác có thể tạo POST tới API, browser tự gắn session cookie, và request được chấp nhận như của người dùng",
-              "CORS sẽ chặn hết nên không sao",
+              "Ở `/auth/refresh`: trang khác tạo được POST, browser tự gắn cookie, và request được chấp nhận như của người dùng. `/api/orders` thì không bị ảnh hưởng",
+              "Cả hai endpoint đều bị, vì Bearer cũng bị browser tự gửi",
               "Chỉ rủi ro với GET",
             ],
             answer: 1,
-            explain: "CORS chỉ chặn việc **đọc** response; form POST từ site khác vẫn được gửi đi kèm cookie. Bật lại CSRF với `CookieCsrfTokenRepository`, và đặt `SameSite` cho cookie.",
+            explain: "Rủi ro đi theo cách xác thực của từng endpoint: cookie thì browser tự gửi, header Bearer do app gắn thì không. CORS chỉ chặn việc **đọc** response; form POST từ site khác vẫn được gửi đi kèm cookie. Tách chain như đã chạy ở trên (giữ CSRF cho endpoint nhận cookie) và đặt `SameSite` cho cookie.",
           },
         },
       ],
@@ -574,5 +621,5 @@ public Patient view(long id) { ... }`,
     },
   ],
   modelAnswer:
-    "Spring Security là chuỗi filter đứng trước DispatcherServlet; với JWT, BearerTokenAuthenticationFilter verify chữ ký và exp rồi đặt Authentication, AuthorizationFilter kiểm tra quyền, ExceptionTranslationFilter biến lỗi thành 401 khi chưa xác thực hoặc 403 khi thiếu quyền. Em cấu hình bằng bean SecurityFilterChain, stateless, tắt CSRF cho API Bearer, và nhớ cấu hình converter để claim roles thành ROLE_. JWT chỉ được ký chứ không mã hoá: em đã decode payload không cần key, và sửa USER thành ADMIN thì bị 401 invalid signature, nên em không đặt dữ liệu nhạy cảm vào token. Microservices em dùng RS256 với JWKS; access token ngắn, refresh token lưu ở server có rotation để thu hồi được. Mật khẩu em hash bằng BCrypt và so bằng matches; em đo strength 10 mất khoảng 88 ms mỗi hash. CORS là browser cho phép đọc response khác origin, CSRF là tấn công dựa vào cookie; cuối cùng em kiểm tra quyền sở hữu ở server và luôn bind tham số SQL.",
+    "Spring Security là chuỗi filter đứng trước DispatcherServlet; với JWT, BearerTokenAuthenticationFilter verify chữ ký rồi kiểm tra exp, iss và aud theo cấu hình decoder, sau đó đặt Authentication, AuthorizationFilter kiểm tra quyền, ExceptionTranslationFilter biến lỗi thành 401 khi chưa xác thực hoặc 403 khi thiếu quyền. Em cấu hình bằng bean SecurityFilterChain, stateless, tắt CSRF chỉ cho chain API nhận Bearer (endpoint nhận cookie như refresh vẫn giữ CSRF), và nhớ cấu hình converter để claim roles thành ROLE_. JWT chỉ được ký chứ không mã hoá: em đã decode payload không cần key, và sửa USER thành ADMIN thì bị 401 invalid signature, nên em không đặt dữ liệu nhạy cảm vào token. Microservices em dùng RS256 với JWKS; access token ngắn, refresh token lưu ở server có rotation để thu hồi được. Mật khẩu em hash bằng BCrypt và so bằng matches; em đo strength 10 mất khoảng 88 ms mỗi hash. CORS là browser cho phép đọc response khác origin, CSRF là tấn công dựa vào cookie; cuối cùng em kiểm tra quyền sở hữu ở server và luôn bind tham số SQL.",
 };

@@ -183,6 +183,7 @@ SELECT DISTINCT p.code
             "- **Role gắn với user trong một phạm vi**: thêm cột `org_id` (hay `branch_id`) vào `user_roles`, khoá chính thành `(user_id, role_id, org_id)`. An là `TELLER` ở chi nhánh 10, nhưng chỉ là `AUDITOR` ở chi nhánh 20.",
             "- **Mọi bản ghi nghiệp vụ mang `tenant_id`**: và mọi truy vấn đều kèm điều kiện đó (Phần 5). Đây là chốt chặn cuối, vì bảng quyền sai thì dữ liệu vẫn không lộ sang tenant khác.",
             "Hai cách này bổ sung cho nhau: cách đầu quyết định \"được làm gì ở đâu\", cách sau bảo đảm dữ liệu không lẫn.",
+            "Hệ quả: tập authority của an **không còn là một tập duy nhất**. Ở chi nhánh 10 an có `order:update`, ở chi nhánh 20 chỉ có `order:read`. Mọi nơi tính, lưu cache hay đọc quyền đều phải mang theo tenant (Phần 4 và Phần 5 nói tiếp).",
           ],
           widgetTitle: "Gán role phẳng và gán role theo phạm vi",
           compare: [
@@ -356,6 +357,9 @@ public int updateAmount(long id, long amount) { ... }`,
             "**Bean SpEL**: viết một bean có method trả `boolean`, gọi từ biểu thức bằng `@tên`. SpEL nhìn thấy `authentication` và tham số method (`#id`, cần biên dịch với `-parameters`, mặc định của Spring Boot Maven parent đã có):",
             "**PermissionEvaluator**: cơ chế chuẩn của Spring cho `hasPermission(#id, 'Order', 'update')`. Bạn viết một class implement `PermissionEvaluator`, đăng ký vào `MethodSecurityExpressionHandler`, và biểu thức đọc như tiếng Anh. Hợp khi có nhiều loại đối tượng dùng chung một chỗ ra quyết định.",
             "Đã chạy: bean `orderAbac` đọc `branch_id` và `status` của đơn từ DB và so với `AppUser` (principal). Cả đường bean (`/orders/{id}/amount`) lẫn đường evaluator (`/v2/orders/{id}/amount`) cho kết quả giống nhau: đơn 200 của chi nhánh khác bị `403`, đơn 100 cùng chi nhánh qua.",
+            "**Với thao tác ghi, kiểm tra lúc đọc chưa đủ.** Bean `orderAbac` đọc `branch_id` và `status` lúc kiểm quyền; giữa lúc đó và lúc `UPDATE`, một request khác có thể duyệt đơn (`DRAFT` thành `APPROVED`). Điều kiện đúng lúc đọc có thể hết đúng lúc ghi. Ví dụ: hai lễ tân cùng nhìn thấy ô 9 giờ còn trống, nhưng sau khi một người ghi tên thì người kia không được ghi nữa.",
+            "Cách chắc: kiểm quyền hành động trước (`hasAuthority`, bean), rồi đưa chính điều kiện vào câu lệnh ghi và xử lý trường hợp không có dòng nào được cập nhật: `UPDATE orders SET amount = ? WHERE id = ? AND branch_id = ? AND status = 'DRAFT'`. Chi nhánh lấy từ ngữ cảnh đã xác thực (`AppUser`), không lấy từ body request.",
+            "Đã chạy (H2, JDBC, JDK 21): đơn 100 chi nhánh 10 còn `DRAFT` thì cập nhật 1 dòng. Đơn 101 vừa bị duyệt chen vào thì cập nhật **0 dòng**. Đơn 200 của chi nhánh 20 gọi với chi nhánh 10 cũng **0 dòng**. Code gọi phải coi 0 dòng là thất bại (409 hoặc 404), không coi là thành công.",
             "Lưu ý: mỗi lần kiểm tra ABAC có thể đọc DB một lần để lấy thuộc tính bản ghi. Nếu method cũng đọc bản ghi thì là hai lần truy vấn; chấp nhận được với thao tác ghi, nhưng đáng cân nhắc ở endpoint đọc nhiều (Phần 5 có cách gộp vào chính câu truy vấn).",
           ],
           widgetTitle: "Hai cách đặt luật ABAC",
@@ -400,7 +404,10 @@ public int updateAmountViaEvaluator(long id, long amount) { ... }`,
             ),
           ],
           takeaway: {
-            lines: ["Luật ABAC gói vào một bean hoặc `PermissionEvaluator` để test và sửa một chỗ. Kết quả đã chạy giống nhau ở cả hai cách."],
+            lines: [
+              "Luật ABAC gói vào một bean hoặc `PermissionEvaluator` để test và sửa một chỗ. Kết quả đã chạy giống nhau ở cả hai cách.",
+              "Thao tác ghi: kiểm quyền hành động trước, rồi để `WHERE id = ? AND branch_id = ? AND status = 'DRAFT'` bảo vệ lúc ghi và kiểm tra số dòng được cập nhật.",
+            ],
           },
           quiz: {
             question: "Biểu thức `hasPermission(#id, 'Order', 'update')` cần thêm gì để hoạt động?",
@@ -422,16 +429,19 @@ public int updateAmountViaEvaluator(long id, long amount) { ... }`,
             "Câu hỏi senior kinh điển: authority của user lấy ở đâu mỗi request?",
             "- **Nhét vào JWT lúc phát hành**: resource server chỉ cần verify chữ ký, không chạm DB. Nhanh, stateless, scale ngang dễ. Nhược điểm: quyền bị **đóng băng** tới khi token hết hạn. Thu hồi role không có hiệu lực ngay (Phần 5), và token to nếu có nhiều quyền.",
             "- **JWT chỉ chứa danh tính (user id), quyền đọc từ DB mỗi request**: luôn đúng nhất, thu hồi có hiệu lực ngay, nhưng mỗi request tốn một lần truy vấn (có thể 2 JOIN).",
-            "- **Lai: đọc từ cache có TTL ngắn hoặc có vô hiệu theo sự kiện**: giữ ưu điểm của cả hai. Khoá cache theo `userId`, giá trị là tập authority. Khi admin đổi role thì xoá khoá đó (hoặc tăng một số phiên bản `authz_version` trong token để biết token đã cũ). Phần này mô tả hướng đi, không phải thứ đã chạy trong bài.",
+            "- **Lai: đọc từ cache có TTL ngắn hoặc có vô hiệu theo sự kiện**: giữ ưu điểm của cả hai. Khoá cache phải gồm **mọi đầu vào làm đổi kết quả**. Hệ thống một tổ chức thì khoá theo `userId`. Hệ thống nhiều tenant (quyền tính theo tenant như ở Phần 2) thì khoá là `(userId, tenantId)`, vì cùng một người có tập quyền khác nhau ở mỗi tenant. Khi admin đổi role thì xoá khoá của đúng tenant đó (hoặc tăng một số phiên bản `authz_version` trong token để biết token đã cũ). Phần cache mô tả hướng đi; riêng lỗi khoá thiếu tenant đã chạy ở Phần 5.",
+            "Ví dụ trước khi chọn cache: an là `TELLER` ở chi nhánh 10 (`order:update`) và chỉ là `AUDITOR` ở chi nhánh 20 (`order:read`). Cache khoá theo `userId` thì lần tính đầu tiên quyết định kết quả cho cả hai chi nhánh.",
+            "**Tenant của request lấy ở đâu?** Từ ngữ cảnh đã xác thực (claim do authorization server cấp, hoặc tenant trong URL rồi server kiểm tra user có là thành viên). Không tin một header `X-Tenant-Id` do client tự gửi nếu chưa đối chiếu với danh sách tenant của user.",
             "Cách quyết định: token sống ngắn (vài phút) với quyền trong token thường chấp nhận được khi việc thu hồi không cần tức thì. Khi cần thu hồi ngay (nhân viên nghỉ việc, lộ tài khoản) thì phải có cơ chế kiểm tra ở phía server (cache có vô hiệu, hoặc danh sách thu hồi).",
           ],
           widgetTitle: "Chọn nơi lấy quyền",
           compare: [
             way(
               "Quyền trong JWT",
-              `// lúc phát hành token
-claims.put("authorities", perms.authoritiesOf(userId));
-// mỗi request: chỉ verify chữ ký, đọc claim`,
+              `// lúc phát hành token, cho tenant đang đăng nhập
+claims.put("tenant", tenantId);
+claims.put("authorities", perms.authoritiesOf(userId, tenantId));
+// mỗi request: verify chữ ký, đọc claim; đổi tenant thì phải lấy token mới`,
               [
                 ask("Số truy vấn DB cho quyền mỗi request", ok("Không có.")),
                 ask("Admin thu hồi role của một user", bad("Token cũ vẫn mang quyền cũ tới khi hết hạn (đã chạy ở Phần 5).")),
@@ -441,11 +451,12 @@ claims.put("authorities", perms.authoritiesOf(userId));
             ),
             way(
               "Đọc DB (hoặc cache) mỗi request",
-              `// JWT chỉ có sub (user id)
-var authorities = permissionService.authoritiesOf(userId); // DB hoặc cache theo userId`,
+              `// JWT có sub (user id); tenant lấy từ ngữ cảnh đã xác thực
+var authorities = permissionService.authoritiesOf(userId, tenantId); // DB hoặc cache khoá (userId, tenantId)`,
               [
                 ask("Số truy vấn DB cho quyền mỗi request", bad("Một lần, trừ khi có cache.")),
                 ask("Admin thu hồi role của một user", ok("Có hiệu lực ở request kế tiếp (đã chạy ở Phần 5), nếu cache được xoá khi đổi role.")),
+                ask("User là TELLER ở tenant 10 và AUDITOR ở tenant 20", ok("Đúng, nếu khoá cache và câu truy vấn đều mang `tenantId`.")),
                 ask("User có 200 quyền", ok("Token vẫn nhỏ.")),
               ],
               "Đúng và thu hồi tức thì, đổi lại tải DB hoặc độ phức tạp của cache.",
@@ -453,7 +464,21 @@ var authorities = permissionService.authoritiesOf(userId); // DB hoặc cache th
           ],
           takeaway: {
             title: "Chuỗi nhân quả cần nhớ",
-            lines: ["Quyền trong token → không cần DB nhưng bị đóng băng → thu hồi chậm. Quyền đọc từ DB hoặc cache → đúng ngay → phải trả bằng tải hoặc vô hiệu cache khi đổi role."],
+            lines: [
+              "Quyền trong token → không cần DB nhưng bị đóng băng → thu hồi chậm. Quyền đọc từ DB hoặc cache → đúng ngay → phải trả bằng tải hoặc vô hiệu cache khi đổi role.",
+              "Quyền tính theo tenant → khoá cache và câu truy vấn đều phải có `tenantId`, nếu không kết quả của tenant này lọt sang tenant kia.",
+            ],
+          },
+          predict: {
+            question: "Quyền của an tính theo tenant: tenant 10 có `order:update`, tenant 20 chỉ `order:read`. Cache khoá theo `userId`. An gọi tenant 10 trước, rồi tenant 20. Quyền ở tenant 20 là gì?",
+            options: [
+              "Chỉ `order:read`, vì cache tính lại theo tenant",
+              "Cả `order:read` và `order:update`, lấy từ lần tính ở tenant 10",
+              "Rỗng, vì cache từ chối tenant lạ",
+              "Lỗi lúc chạy",
+            ],
+            answer: 1,
+            explain: "Đã chạy (Java thuần, JDK 21, cache `Map` khoá theo `userId`): tenant 20 ra `[order:read, order:update]` và chỉ đọc DB một lần. Khoá `(userId, tenantId)` ra đúng `[order:read]` ở tenant 20, tốn 2 lần đọc DB.",
           },
           quiz: {
             question: "Vì sao cache quyền theo `userId` cần xoá khoá khi admin đổi role của người đó?",
@@ -480,6 +505,7 @@ var authorities = permissionService.authoritiesOf(userId); // DB hoặc cache th
         "- **Chỉ kiểm tra RBAC** (`GET /orders/200`): trả `200`, đọc được đơn của chi nhánh 20. Đây chính là IDOR.",
         "- **Truy vấn có phạm vi** (`GET /my/orders/200`): trả `404`, đơn 200 không tồn tại với an. `GET /my/orders/100` trả `200`.",
         "Kiểm tra ở controller dễ bị bỏ sót: một endpoint mới, một job nội bộ, một service khác gọi thẳng repository là vòng qua. Đặt phạm vi trong truy vấn (hoặc ở tầng repository, hoặc dùng tính năng như row-level security của PostgreSQL) thì mọi đường đi đều bị ràng buộc.",
+        "Với hệ thống nhiều tenant, phạm vi phải lấy từ **ngữ cảnh đã xác thực** (tenant của phiên đăng nhập, hoặc tenant trong URL đã kiểm tra user là thành viên), không lấy từ tham số do client tự điền mà chưa đối chiếu. Quyền cũng phải được **tính và tra theo tenant đó**: xem phần con cuối của Phần 5.",
         "Trả `404` thay vì `403` còn có lợi nhỏ: không lộ việc id đó có tồn tại, nên kẻ dò không đếm được số đơn.",
       ],
       predict: {
@@ -595,6 +621,68 @@ Map<String,Object> get(@PathVariable long id) {
             explain: "Một user bị từ chối liên tiếp trên nhiều id khác nhau là mẫu hình của dò quyền. Chỉ ghi lần thành công thì sẽ bỏ sót tín hiệu này.",
           },
         },
+        {
+          id: "tenant-bound-permissions",
+          title: "Quyền theo tenant: tính và tra cùng một tenant",
+          senior: true,
+          intro: [
+            "Tình huống: an là `TELLER` ở chi nhánh 10 (`order:read`, `order:update`) và chỉ là `AUDITOR` ở chi nhánh 20 (`order:read`). Service tính quyền một lần rồi cache để đỡ đọc DB.",
+            "Lỗi hay gặp: hàm tính quyền nhận `tenantId` nhưng **khoá cache chỉ có `userId`**. Lần gọi đầu (tenant 10) lưu `[order:read, order:update]`. Lần gọi sau cho tenant 20 trúng cache và trả luôn tập đó, nên an có quyền sửa ở chi nhánh 20, nơi an chỉ được đọc. Lỗi này im lặng: không có exception, chỉ có quyền thừa.",
+            "Đã chạy (Java thuần, JDK 21, hai `Map` làm cache):",
+            "- **Khoá `userId`**: tenant 10 ra `[order:read, order:update]`; tenant 20 ra `[order:read, order:update]` với 1 lần đọc DB. Sai.",
+            "- **Khoá `(userId, tenantId)`**: tenant 10 như trên; tenant 20 ra `[order:read]` với 2 lần đọc DB. Đúng, và giá phải trả là một lần đọc thêm cho mỗi tenant.",
+            "Quy tắc: **mọi đầu vào làm đổi kết quả phải nằm trong khoá cache và trong câu truy vấn**. Với quyền theo tenant, tenant phải có mặt ở ba chỗ: lúc tính quyền (`WHERE user_id = ? AND tenant_id = ?`), lúc tra cache, và lúc lọc dữ liệu nghiệp vụ (`AND tenant_id = ?`).",
+            "Hai lớp này khác nhau: quyền theo tenant trả lời \"được làm hành động gì ở tenant này\", data scope trả lời \"bản ghi nào thuộc tenant này\". Có đúng lớp trước mà thiếu lớp sau vẫn là IDOR; ngược lại cũng vậy.",
+          ],
+          widgetTitle: "Khoá cache thiếu tenant, và đủ tenant",
+          compare: [
+            way(
+              "Khoá chỉ có userId",
+              `Set<String> authoritiesOf(long userId, long tenantId) {
+  return cache.computeIfAbsent(userId,                       // thiếu tenant
+      id -> loadFromDb(id, tenantId));
+}`,
+              [
+                ask("An gọi tenant 10 rồi tenant 20", bad("Đã chạy: tenant 20 ra `[order:read, order:update]`, 1 lần đọc DB. Quyền sửa lọt từ tenant 10 sang tenant 20.")),
+                ask("Đổi thứ tự: tenant 20 trước", bad("Cùng lỗi theo chiều ngược lại: tenant 10 chỉ còn `order:read`, người dùng bị từ chối oan. Kết quả phụ thuộc thứ tự gọi (suy ra từ cùng cơ chế, chưa chạy riêng).")),
+              ],
+              "Cache trả lời cho câu hỏi khác với câu đang được hỏi.",
+            ),
+            way(
+              "Khoá (userId, tenantId)",
+              `record Key(long userId, long tenantId) {}
+
+Set<String> authoritiesOf(long userId, long tenantId) {
+  return cache.computeIfAbsent(new Key(userId, tenantId),
+      k -> loadFromDb(k.userId(), k.tenantId()));
+}`,
+              [
+                ask("An gọi tenant 10 rồi tenant 20", ok("Đã chạy: tenant 10 `[order:read, order:update]`, tenant 20 `[order:read]`, 2 lần đọc DB.")),
+                ask("Admin đổi role của an ở tenant 20", ok("Xoá khoá `(an, 20)`; khoá `(an, 10)` giữ nguyên.")),
+              ],
+              "Mỗi câu trả lời gắn với đúng câu hỏi đã tính ra nó.",
+            ),
+          ],
+          takeaway: {
+            title: "Chuỗi nhân quả cần nhớ",
+            lines: ["Quyền tính theo tenant → khoá cache thiếu tenant → quyền của tenant này lọt sang tenant kia, không có lỗi nào báo → đưa `tenantId` vào khoá cache, vào câu truy vấn quyền và vào lọc dữ liệu."],
+          },
+          trap: {
+            title: "Tenant lấy từ header client gửi",
+            text: "Nếu `tenantId` đến từ một header hay tham số mà server không đối chiếu với danh sách tenant của user, người dùng chọn tenant nào thì được quyền của tenant đó (nếu có quyền ở bất kỳ nơi nào). Lấy tenant từ ngữ cảnh đã xác thực, hoặc kiểm tra user là thành viên của tenant đó trước khi tính quyền.",
+          },
+          quiz: {
+            question: "Service cache `authoritiesOf(userId, tenantId)` theo khoá `userId`. User có `order:update` ở tenant 10 và chỉ `order:read` ở tenant 20, gọi tenant 10 trước. Cách sửa đúng nhất?",
+            options: [
+              "Giảm TTL của cache xuống vài giây",
+              "Đưa `tenantId` vào khoá cache và vào câu truy vấn quyền",
+              "Chỉ kiểm tra thêm ở controller",
+              "Bỏ cache và chỉ dựa vào quyền trong JWT",
+            ],
+            answer: 1,
+            explain: "Lỗi nằm ở khoá thiếu một đầu vào làm đổi kết quả; TTL ngắn chỉ làm lỗi xuất hiện ít hơn, không hết. Quyền trong JWT cũng phải được cấp theo từng tenant, nên không tự giải quyết. Giả định: quyền thật sự khác nhau theo tenant như ở Phần 2.",
+          },
+        },
       ],
     },
     {
@@ -635,7 +723,7 @@ Map<String,Object> get(@PathVariable long id) {
     },
   ],
   modelAnswer:
-    "Em phân biệt authentication là xác định bạn là ai, còn authorization là bạn được làm gì trên cái gì. RBAC gán quyền cho role rồi gán role cho user, em thiết kế năm bảng: users, roles, permissions, user_roles và role_permissions, trong đó code chỉ kiểm tra permission như order:update chứ không kiểm tra tên role, nên thêm role mới chỉ là đổi dữ liệu. RBAC không đủ khi luật phụ thuộc vào bản ghi, ví dụ chỉ sửa đơn của chi nhánh mình khi còn DRAFT. Em thêm ABAC: một bean SpEL hay PermissionEvaluator so thuộc tính của user với của bản ghi, nối bằng and sau hasAuthority. Em có chạy thử trong Spring Boot: đúng quyền nhưng đơn của chi nhánh khác thì ra 403. Với đọc dữ liệu, em đặt điều kiện chi nhánh vào chính câu truy vấn để chặn IDOR ở mọi đường vào. Về quyền trong JWT thì nó bị đóng băng: em đã thử xoá role mà token cũ vẫn qua, nên dùng access token ngắn hạn, hoặc đọc quyền từ cache có xoá khi đổi role, và ghi audit cả những lần bị từ chối.",
+    "Em phân biệt authentication là xác định bạn là ai, còn authorization là bạn được làm gì trên cái gì. RBAC gán quyền cho role rồi gán role cho user, em thiết kế năm bảng: users, roles, permissions, user_roles và role_permissions, trong đó code chỉ kiểm tra permission như order:update chứ không kiểm tra tên role, nên thêm role mới chỉ là đổi dữ liệu. RBAC không đủ khi luật phụ thuộc vào bản ghi, ví dụ chỉ sửa đơn của chi nhánh mình khi còn DRAFT. Em thêm ABAC: một bean SpEL hay PermissionEvaluator so thuộc tính của user với của bản ghi, nối bằng and sau hasAuthority. Em có chạy thử trong Spring Boot: đúng quyền nhưng đơn của chi nhánh khác thì ra 403. Với đọc dữ liệu, em đặt điều kiện chi nhánh vào chính câu truy vấn để chặn IDOR ở mọi đường vào; với ghi, em đưa chi nhánh và trạng thái vào WHERE của UPDATE và coi 0 dòng là thất bại. Quyền tính theo tenant thì khoá cache và truy vấn đều có tenantId, vì khoá chỉ theo userId làm quyền tenant này lọt sang tenant kia. Về quyền trong JWT thì nó bị đóng băng: em đã thử xoá role mà token cũ vẫn qua, nên dùng access token ngắn hạn, hoặc đọc quyền từ cache có xoá khi đổi role, và ghi audit cả những lần bị từ chối.",
   cards: [
     { q: "Authentication khác authorization?", a: "Authentication là bạn là ai (sai thì 401). Authorization là bạn được làm gì trên cái gì (thiếu quyền thì 403)." },
     { q: "RBAC là gì?", a: "Gán quyền cho role, gán role cho user. Đổi quyền một nhóm chỉ cần sửa ở role." },
@@ -648,5 +736,7 @@ Map<String,Object> get(@PathVariable long id) {
     { q: "Quyền trong JWT có nhược điểm gì?", a: "Bị đóng băng tới khi token hết hạn: thu hồi role không có hiệu lực ngay." },
     { q: "Chặn IDOR chắc nhất ở đâu?", a: "Đặt phạm vi dữ liệu (chi nhánh, owner) vào chính câu truy vấn để mọi đường vào đều bị ràng buộc." },
     { q: "Role có tên chứa giá trị dữ liệu như TELLER_BRANCH_10 cho thấy điều gì?", a: "Nên chuyển sang thuộc tính (ABAC), vì số role bùng nổ theo giá trị dữ liệu." },
+    { q: "Quyền tính theo tenant thì cache khoá thế nào?", a: "Khoá (userId, tenantId) và truy vấn quyền cũng có tenantId. Khoá chỉ có userId thì quyền của tenant đầu tiên lọt sang tenant sau. Tenant lấy từ ngữ cảnh đã xác thực, không tin header client." },
+    { q: "Ghi dữ liệu theo luật ABAC thì tránh kiểm tra lúc đọc rồi ghi lúc khác thế nào?", a: "Kiểm quyền hành động trước, rồi UPDATE ... WHERE id = ? AND branch_id = ? AND status = 'DRAFT' và coi 0 dòng cập nhật là thất bại." },
   ],
 };

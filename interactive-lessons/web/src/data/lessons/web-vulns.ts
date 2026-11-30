@@ -2,7 +2,7 @@ import timeline from "../timelines/web-vulns.json";
 import type { Lesson, Scene } from "../types";
 import { ask, bad, ok, way } from "./pattern-kit";
 
-// Outputs below were run on JDK 21 (SecDemo.java): query text, HTML escaping, IDOR owner check, InetAddress checks for SSRF, Path.normalize for traversal, SHA-256 vs PBKDF2 (600000 iterations) timings on the author's machine.
+// Outputs below were run on JDK 21 (SecDemo.java): query text, HTML escaping, IDOR owner check, InetAddress checks for SSRF, Path.normalize and toRealPath with a symlink for traversal, SHA-256 vs PBKDF2 (600000 iterations) timings on the author's machine.
 export const webVulns: Lesson = {
   slug: "web-vulns",
   crumb: "Web Vulnerabilities",
@@ -353,7 +353,11 @@ if (ad.isLoopbackAddress() || ad.isSiteLocalAddress() || ad.isLinkLocalAddress()
       scene: "traversal",
       title: "Path traversal: thoát khỏi thư mục cho phép",
       intro: [
-        "SSRF lừa server gọi ra mạng; path traversal lừa server đọc file. Khi server đọc file theo tên người dùng đưa, đầu vào kiểu `../../etc/passwd` có thể thoát khỏi thư mục gốc. Cách chặn: **chuẩn hoá đường dẫn** (`normalize`) rồi kiểm tra vẫn **nằm trong** thư mục gốc.",
+        "Ví dụ đời thường: tủ hồ sơ chỉ nên nhận **mã hồ sơ** từ khách, không nhận địa chỉ kệ do khách tự ghi. Khách ghi địa chỉ kệ thì có thể ghi một chỗ ngoài tủ.",
+        "SSRF lừa server gọi ra mạng; path traversal lừa server đọc file. Khi server đọc file theo tên người dùng đưa, đầu vào kiểu `../../etc/passwd` có thể thoát khỏi thư mục gốc. Có hai lớp phòng thủ:",
+        "- **Lớp 1, đường dẫn nhìn có nằm trong thư mục gốc không**: `normalize` bỏ các `..` về mặt chữ rồi `startsWith(base)`. Lớp này chỉ xét **cú pháp**.",
+        "- **Lớp 2, file thật sự nằm ở đâu**: một liên kết tượng trưng (symlink) nằm trong thư mục gốc có thể trỏ ra ngoài. Đường dẫn nhìn đúng nhưng file mở ra là file khác. `toRealPath()` giải các symlink rồi mới so với thư mục gốc.",
+        "Cách chắc nhất là **không nhận đường dẫn**: người dùng chỉ đưa một id do hệ thống cấp, server tra tên file đã lưu theo id, rồi mở file nằm trong thư mục được phép. Thư mục đó cũng không được cho bên ngoài ghi hay tạo symlink vào.",
       ],
       widgetTitle: "Tải file theo tên",
       compare: [
@@ -373,27 +377,29 @@ if (!p.startsWith(base)) throw new SecurityException("outside base");`,
           [
             ask("Đầu vào ../../etc/passwd", ok("Đã chạy: `inside base: false`, bị từ chối.")),
             ask("Đầu vào report.pdf", ok("Đã chạy: `/srv/files/report.pdf`, `inside base: true`, cho phép.")),
+            ask("Một symlink trong thư mục gốc trỏ ra ngoài", bad("Đã chạy: `shortcut.txt` qua kiểm tra (`startsWith` là `true`) nhưng đọc ra nội dung file **ngoài** thư mục. Lớp 1 không thấy symlink.")),
           ],
-          "Kiểm tra trên đường dẫn đã chuẩn hoá, không phải chuỗi gốc.",
+          "Đủ cho cú pháp `..`, chưa đủ làm quy tắc truy cập file.",
         ),
       ],
       after: [
-        "Tốt hơn nữa: không dùng tên file của người dùng, mà lưu bằng id sinh ra và tra tên thật trong database. Liên kết tượng trưng (symlink) cũng cần xử lý (`toRealPath`).",
+        "Đã chạy (Java thuần, JDK 21, thư mục tạm có một symlink): với `report.pdf` cả hai kiểm tra đều `true`; với `../private.txt` cả hai `false`; với `shortcut.txt` (symlink trỏ ra ngoài) `normalize + startsWith` cho `true` còn `toRealPath + startsWith` cho `false`.",
+        "Quy tắc dùng được: tra file bằng **id do hệ thống cấp** (id không có trong bảng thì không có file, đã chạy: id lạ cho `null`), rồi mở file thực nằm trong thư mục được phép, tức so `toRealPath()` của file với `toRealPath()` của thư mục gốc. Kiểm tra rồi mở là hai bước: nếu người ngoài còn ghi được vào thư mục thì giữa hai bước họ có thể đổi file, nên thư mục tải lên phải do tài khoản của server sở hữu và không cho tạo symlink từ bên ngoài. Điểm cuối này mô tả theo cách Java hoạt động, chưa chạy thử.",
       ],
       trap: {
         title: "Kiểm tra chuỗi có chứa \"..\"",
-        text: "Chặn chuỗi `..` bằng so khớp chuỗi dễ bị qua mặt (mã hoá URL, đường dẫn tuyệt đối). Chuẩn hoá rồi kiểm tra thư mục gốc mới chắc chắn.",
+        text: "Chặn chuỗi `..` bằng so khớp chuỗi dễ bị qua mặt (mã hoá URL, đường dẫn tuyệt đối). Chuẩn hoá rồi kiểm tra thư mục gốc tốt hơn, nhưng vẫn chỉ xét cú pháp: symlink trong thư mục gốc vẫn dẫn ra ngoài. Hãy dùng id cấp bởi hệ thống và kiểm tra đường dẫn thật.",
       },
       quiz: {
-        question: "Cách kiểm tra path traversal đáng tin nhất?",
+        question: "Cách phòng path traversal đáng tin nhất cho chức năng tải file?",
         options: [
-          "Chuẩn hoá đường dẫn rồi kiểm tra còn nằm trong thư mục gốc",
+          "Chỉ `normalize` rồi `startsWith(base)`",
+          "Tra file bằng id do hệ thống cấp, rồi chỉ mở file có đường dẫn thật (`toRealPath`) nằm trong thư mục được phép",
           "Tìm chuỗi `..` trong tên file",
           "Chỉ cho phép đuôi `.pdf`",
-          "Đổi tên file thành chữ hoa",
         ],
-        answer: 0,
-        explain: "Đã chạy: `base.resolve(\"../../etc/passwd\").normalize()` ra `/etc/passwd` và `startsWith(base)` là `false`.",
+        answer: 1,
+        explain: "Đã chạy: `normalize + startsWith` chặn `../private.txt` nhưng cho qua symlink `shortcut.txt` trỏ ra ngoài; `toRealPath + startsWith` chặn cả hai. Id do hệ thống cấp bỏ luôn việc tin đường dẫn do khách gửi. Giả định: người ngoài không ghi được vào thư mục tải lên.",
       },
     },
     {
@@ -634,7 +640,7 @@ byte[] file = aesGcmDecrypt(dek, iv, ct);`,
           { q: "Bình luận chứa `<script>` chạy trên trình duyệt của mọi người xem.", a: "Mã hoá đầu ra", why: "Ký tự đặc biệt thành thực thể, được hiển thị chứ không chạy." },
           { q: "Đổi `/orders/1` thành `/orders/2` xem được đơn của người khác.", a: "Kiểm tra quyền theo object", why: "Phải kiểm tra người gọi sở hữu object ở mọi endpoint." },
           { q: "Chức năng xem trước liên kết bị trỏ tới `http://169.254.169.254/`.", a: "Allowlist và chặn IP nội bộ", why: "Phân giải DNS rồi chặn loopback, private, link-local." },
-          { q: "Tải file theo tên bị dùng với `../../etc/passwd`.", a: "Chuẩn hoá đường dẫn rồi kiểm tra", why: "`normalize` rồi `startsWith(base)`." },
+          { q: "Tải file theo tên bị dùng với `../../etc/passwd`.", a: "Chuẩn hoá đường dẫn rồi kiểm tra", why: "`normalize` rồi `startsWith(base)` chặn `..`; thêm `toRealPath` để bắt symlink, và tốt nhất tra file bằng id do hệ thống cấp." },
           { q: "Cơ sở dữ liệu bị lộ, kẻ trộm dò mật khẩu hàng loạt.", a: "Hash chậm có salt", why: "bcrypt, PBKDF2, Argon2 làm mỗi lần thử đắt." },
         ],
       },
@@ -645,9 +651,9 @@ byte[] file = aesGcmDecrypt(dek, iv, ct);`,
     { q: "XSS chặn thế nào?", a: "Mã hoá đầu ra theo ngữ cảnh (HTML, thuộc tính, JS, URL), dùng template engine mã hoá mặc định, thêm Content-Security-Policy, cookie HttpOnly. Cẩn thận th:utext và dangerouslySetInnerHTML." },
     { q: "IDOR là gì, chặn thế nào?", a: "Biết id là xem được dữ liệu người khác vì thiếu kiểm tra quyền theo object. Kiểm tra sở hữu ở mọi endpoint, truy vấn kèm chủ sở hữu. UUID không thay thế phân quyền." },
     { q: "SSRF là gì, chặn thế nào?", a: "Server bị lừa gọi URL do người dùng đưa, tới dịch vụ nội bộ hay metadata cloud (169.254.169.254). Allowlist, phân giải DNS rồi chặn IP loopback/private/link-local, tắt redirect, IMDSv2." },
-    { q: "Path traversal chặn thế nào?", a: "base.resolve(input).normalize() rồi kiểm tra startsWith(base). Tốt hơn: dùng id sinh ra thay cho tên file của người dùng." },
+    { q: "Path traversal chặn thế nào?", a: "Tốt nhất: người dùng đưa id do hệ thống cấp, server tra tên file đã lưu. Nếu phải nhận đường dẫn: normalize rồi startsWith chỉ xét cú pháp; thêm toRealPath để bắt symlink trỏ ra ngoài, và không cho bên ngoài ghi vào thư mục đó." },
     { q: "Vì sao không dùng SHA-256 thường cho mật khẩu?", a: "Quá nhanh (khoảng 10 triệu lần mỗi giây một luồng). Dùng bcrypt, PBKDF2, Argon2 có salt: mỗi lần băm mất cỡ trăm mili giây, kẻ dò đắt hơn hàng triệu lần." },
   ],
   modelAnswer:
-    "Hầu hết lỗ hổng injection đến từ việc để dữ liệu bị hiểu thành lệnh. SQL injection em chặn bằng prepared statement, tên cột thì allowlist. XSS em chặn bằng mã hoá đầu ra theo ngữ cảnh và Content-Security-Policy. IDOR em chặn bằng kiểm tra quyền theo object ở mọi endpoint, id ngẫu nhiên không thay được phân quyền. SSRF em allowlist, phân giải DNS rồi chặn IP nội bộ và tắt redirect. Path traversal thì normalize rồi kiểm tra startsWith thư mục gốc. Mật khẩu em dùng hash chậm có salt như bcrypt hay Argon2 qua PasswordEncoder.",
+    "Hầu hết lỗ hổng injection đến từ việc để dữ liệu bị hiểu thành lệnh. SQL injection em chặn bằng prepared statement, tên cột thì allowlist. XSS em chặn bằng mã hoá đầu ra theo ngữ cảnh và Content-Security-Policy. IDOR em chặn bằng kiểm tra quyền theo object ở mọi endpoint, id ngẫu nhiên không thay được phân quyền. SSRF em allowlist, phân giải DNS rồi chặn IP nội bộ và tắt redirect. Path traversal thì em ưu tiên tra file bằng id do hệ thống cấp thay cho đường dẫn của khách; nếu phải nhận đường dẫn thì normalize rồi startsWith chỉ xét cú pháp, nên em thêm toRealPath để bắt symlink trỏ ra ngoài và không cho bên ngoài ghi vào thư mục đó. Mật khẩu em dùng hash chậm có salt như bcrypt hay Argon2 qua PasswordEncoder.",
 };

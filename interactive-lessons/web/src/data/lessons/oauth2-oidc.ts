@@ -46,7 +46,11 @@ export const oauth2Oidc: Lesson = {
         "- **Bước 2**: người dùng đăng nhập và đồng ý.",
         "- **Bước 3**: authorization server chuyển người dùng về client kèm **code**.",
         "- **Bước 4**: client gọi thẳng authorization server, đưa code cùng bằng chứng client để đổi lấy token.",
-        "Vì sao trả code rồi mới đổi lấy token, thay vì trả token luôn? Code về tay client qua **URL chuyển hướng trên trình duyệt**, nơi nó có thể lọt vào lịch sử, log, header Referer. Bước đổi code lấy token thì client gọi thẳng authorization server (server với server), nên token không bao giờ xuất hiện trên trình duyệt. Code bị lộ cũng vô dụng nếu không kèm bằng chứng client (bước 4 trong danh sách trên).",
+        "Ví dụ đời thường: bạn nhận một **vé nhận hàng** ở quầy. Bạn có thể tự cầm vé ra kho đổi hàng, hoặc nhờ lễ tân đổi và giữ hàng hộ. Vé không phải là hàng, và vé bị lộ cũng chưa lấy được hàng nếu kho còn kiểm tra thêm giấy tờ.",
+        "Vì sao trả code rồi mới đổi lấy token, thay vì trả token luôn? Code về tay client qua **URL chuyển hướng trên trình duyệt**, nơi nó có thể lọt vào lịch sử, log, header Referer. Còn token thì **không đi qua URL chuyển hướng**: client gọi riêng endpoint token của authorization server để đổi code. Code bị lộ cũng vô dụng nếu không kèm bằng chứng client (bước 4 trong danh sách trên).",
+        "Ai gửi request đổi code thì tuỳ loại client:",
+        "- **App có backend** (web render ở server, hoặc SPA đi qua một backend riêng gọi là BFF, backend for frontend): backend đổi code và giữ token. Trình duyệt chỉ giữ cookie phiên, không cầm token.",
+        "- **SPA không có backend** (và app mobile): chính code của app gọi endpoint token, kèm PKCE (phần sau). Token nằm trong bộ nhớ của app, nên cần chống XSS và giữ token ngắn hạn.",
         "**Client authentication** ở bước 4: client chứng minh mình là ai, thường bằng `client_secret` được cấp lúc đăng ký. Ứng dụng không giữ được secret (mobile, SPA) thì dùng PKCE ở phần sau.",
       ],
       board: {
@@ -72,11 +76,11 @@ export const oauth2Oidc: Lesson = {
               from: "Code qua URL trình duyệt",
               via: "Client gọi auth server",
               to: "Access token",
-              skipped: ["Token trên trình duyệt"],
+              skipped: ["Token trên URL chuyển hướng"],
               skippedLabel: "Không xảy ra",
             },
-            notes: ["Code đi qua URL nên có thể lọt vào lịch sử, log, header Referer.", "Bước đổi code là server với server, nên token không xuất hiện trên trình duyệt."],
-            takeaway: "Thứ nhạy cảm chỉ đi qua kênh server với server",
+            notes: ["Code đi qua URL nên có thể lọt vào lịch sử, log, header Referer.", "Bước đổi code là một request riêng tới endpoint token: backend gửi nếu app có backend, SPA tự gửi kèm PKCE."],
+            takeaway: "Token không đi qua URL chuyển hướng",
           },
         ],
         conclusion: "**Kết luận:** OAuth2 cấp quyền theo scope và thu hồi riêng từng ứng dụng, không cần đưa mật khẩu.",
@@ -113,7 +117,7 @@ login(username, password)   // rồi tự đăng nhập thay bạn`,
       ],
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
-        lines: ["Code đi qua URL trình duyệt (dễ lộ) → client đổi code lấy token bằng gọi server với server → token không bao giờ xuất hiện trên trình duyệt."],
+        lines: ["Code đi qua URL trình duyệt (dễ lộ) → client đổi code lấy token bằng một request riêng tới endpoint token → token không nằm trong URL chuyển hướng. App có backend giữ token thì trình duyệt không cầm token; SPA thuần thì token ở trong app."],
       },
       trap: {
         title: "Dùng implicit flow hay password grant",
@@ -272,13 +276,15 @@ public void delete(Long id) { ... }`,
       senior: true,
       title: "Kiểm tra JWT: đừng tin payload",
       intro: [
-        "Resource server nhận access token, thường ở dạng JWT. Nhận rồi tin nó thế nào? JWT gồm `header.payload.signature`. Payload chỉ là base64 (encode, không phải mã hoá bí mật), ai cũng đọc và sửa được; tính tin cậy đến từ **chữ ký**.",
-        "Khi nhận phải kiểm tra:",
-        "- **Chữ ký**: so sánh hằng thời gian.",
-        "- **Thuật toán**: chỉ chấp nhận thuật toán định trước.",
-        "- **`exp`**: token còn hạn.",
-        "- **`iss`**: đúng authorization server đã cấp.",
-        "- **`aud`**: token dành cho chính API này.",
+        "Ví dụ: hai API `orders-api` và `billing-api` cùng tin một authorization server. Một token cấp cho `billing-api` có chữ ký hoàn toàn đúng. Nếu `orders-api` chỉ kiểm tra chữ ký thì nhận luôn token đó, dù nó không dành cho mình.",
+        "Resource server nhận access token, thường ở dạng JWT. JWT gồm `header.payload.signature`. Payload chỉ là base64 (encode, không phải mã hoá bí mật), ai cũng đọc và sửa được. **Chữ ký chỉ chứng minh payload chưa bị sửa và do chủ khoá ký**; token có đúng nơi, đúng người nhận, còn hạn hay không là việc của các claim, phải kiểm tra riêng.",
+        "Mỗi việc kiểm tra trả lời một câu hỏi khác nhau:",
+        "- **Chữ ký**: payload có bị sửa không. Thư viện so sánh hằng thời gian.",
+        "- **Thuật toán**: chỉ chấp nhận thuật toán định trước, không theo header của token.",
+        "- **`exp`**: token còn hạn không.",
+        "- **`iss`** (issuer): đúng authorization server mình tin đã cấp không.",
+        "- **`aud`** (audience): token có dành cho chính API này không.",
+        "Cách làm trong code thật: dùng **decoder của thư viện** (Spring Security `NimbusJwtDecoder`) và khai báo policy `iss`, `aud`, `exp`; đừng tự viết lại phần giải mã. Phần con bên dưới có mẫu đã chạy.",
       ],
       board: {
         title: "5 thứ phải kiểm tra trước khi tin một JWT",
@@ -294,14 +300,14 @@ public void delete(Long id) { ... }`,
               rulesTitle: "Điều kiện",
               rules: ["Chữ ký: so sánh hằng thời gian", "Thuật toán: chỉ loại định trước", "`exp`: token còn hạn", "`iss`: đúng server đã cấp", "`aud`: dành cho chính API này"],
             },
-            notes: ["Tính tin cậy đến từ chữ ký, không đến từ nội dung payload."],
-            takeaway: "Thiếu một kiểm tra là mở một cửa cho token giả",
+            notes: ["Chữ ký chỉ cho biết payload chưa bị sửa; `iss`, `aud`, `exp` cho biết token đúng nơi, đúng người nhận, còn hạn."],
+            takeaway: "Chữ ký đúng chưa đủ: còn iss, aud, exp",
           },
         ],
-        conclusion: "**Kết luận:** đừng tin payload, chỉ tin token đã qua đủ các kiểm tra.",
+        conclusion: "**Kết luận:** đừng tin payload; chỉ nhận token đã qua chữ ký, thuật toán cố định, `exp`, `iss` và `aud`.",
       },
       predict: {
-        question: "Kẻ tấn công gửi token có header `alg: none` và không có chữ ký. Cách \"Kiểm tra đủ\" bên dưới xử lý thế nào?",
+        question: "Kẻ tấn công gửi token có header `alg: none` và không có chữ ký. Bản tự viết bên dưới xử lý thế nào?",
         options: [
           "Chấp nhận, vì không có chữ ký để so",
           "Từ chối ngay ở bước thuật toán, vì chỉ HS256 được chấp nhận",
@@ -309,9 +315,9 @@ public void delete(Long id) { ... }`,
           "Chấp nhận nếu payload hợp lệ",
         ],
         answer: 1,
-        explain: "Server cố định thuật toán, nên token tự khai `alg: none` bị loại trước cả bước kiểm tra chữ ký.",
+        explain: "Server cố định thuật toán, nên token tự khai `alg: none` bị loại trước cả bước kiểm tra chữ ký. Giả định: decoder cấu hình một thuật toán cố định, như ở demo đã chạy.",
       },
-      widgetTitle: "5 JWT, 5 kết quả",
+      widgetTitle: "Bản tự viết để học cơ chế",
       compare: [
         way(
           "Giải mã payload rồi tin luôn",
@@ -324,22 +330,22 @@ if (payload.role.equals("ADMIN")) allow();      // không kiểm tra chữ ký`,
           "Payload không có gì bảo vệ, tin nó là mở cửa cho giả mạo.",
         ),
         way(
-          "Kiểm tra đủ",
+          "Tự viết: chữ ký, thuật toán, hạn",
           `parts = jwt.split(".");
 if (!header.alg.equals("HS256")) reject;          // chỉ chấp nhận thuật toán định trước
 if (!MessageDigest.isEqual(hmac(parts[0]+"."+parts[1]), signature)) reject;   // so sánh hằng thời gian
 if (payload.exp < now) reject;
-// thực tế còn phải kiểm tra iss và aud; đoạn demo này bỏ qua hai bước đó`,
+// demo học cơ chế: bỏ qua iss và aud. Khi làm thật dùng decoder thư viện kèm policy (phần con bên dưới)`,
           [
             ask("Token hợp lệ", ok("Đã chạy: `ok: {\"sub\":\"an\",\"role\":\"USER\",...}`.")),
             ask("Đổi role thành ADMIN, giữ chữ ký", ok("Đã chạy: `rejected: bad signature`.")),
             ask("alg none, hết hạn, sai khoá", ok("Đã chạy: `alg none` bị `rejected: alg not allowed (none)`, quá hạn bị `rejected: expired`, đổi khoá bị `rejected: bad signature`.")),
           ],
-          "Chữ ký, thuật toán và hạn đều được kiểm tra trước khi tin.",
+          "Đủ để thấy cơ chế chữ ký, thuật toán, hạn; chưa đủ để nhận token thật vì thiếu `iss` và `aud`.",
         ),
       ],
       after: [
-        "Trong thực tế dùng thư viện (Spring Security Resource Server, Nimbus) cấu hình `iss`, `aud`, và khoá công khai (JWK Set: danh sách khoá công khai của authorization server, xem bài Security). Nimbus là thư viện JOSE/JWT mà Spring Security dùng bên dưới. Nhưng hãy hiểu rõ thư viện đang kiểm tra những gì.",
+        "Trong thực tế dùng thư viện (Spring Security Resource Server, Nimbus) và khai báo policy `iss`, `aud`, `exp`, cùng khoá công khai (JWK Set: danh sách khoá công khai của authorization server, xem bài Security). Nimbus là thư viện JOSE/JWT mà Spring Security dùng bên dưới. Nhưng hãy hiểu rõ thư viện đang kiểm tra những gì; phần con tiếp theo cho thấy từng claim bị chặn thế nào.",
       ],
       trap: {
         title: "Để token tự chọn thuật toán",
@@ -356,6 +362,73 @@ if (payload.exp < now) reject;
         answer: 0,
         explain: "Đã chạy: đổi role thành ADMIN mà giữ chữ ký cũ thì bị `bad signature`. Không kiểm tra thì kẻ tấn công tự phong ADMIN.",
       },
+      parts: [
+        {
+          id: "jwt-decoder-policy",
+          senior: true,
+          title: "Decoder thư viện và policy iss, aud, exp",
+          intro: [
+            "Quay lại hai API: token cấp cho `billing-api` đến `orders-api`. Chữ ký đúng, nên decoder chỉ kiểm tra chữ ký sẽ nhận. Cần ba lớp, mỗi lớp trả lời một câu hỏi:",
+            "- **Chữ ký và thuật toán**: `NimbusJwtDecoder` với thuật toán cấu hình cố định.",
+            "- **Thời hạn và `iss`**: `JwtValidators.createDefaultWithIssuer(issuer)` gộp kiểm tra `exp`/`nbf` (có cho lệch đồng hồ ngắn, theo tài liệu là 60 giây) với kiểm tra `iss`.",
+            "- **`aud`**: Spring Security không tự biết API của bạn tên gì, nên bạn thêm một validator kiểm tra `aud` chứa tên API.",
+            "Đã chạy trên Spring Security 6.5.11 (`NimbusJwtDecoder`, khoá HS256 để demo cho gọn), JDK 21: bảy token, hai bộ kiểm tra.",
+            "- **Chỉ chữ ký (validator luôn thành công)**: token đúng `valid`, quá hạn, sai `iss`, sai `aud` đều được nhận. Chỉ ba token bị từ chối: sửa payload, `alg: none`, và `HS512` (ngoài thuật toán đã cấu hình).",
+            "- **Có policy**: chỉ token `valid` được nhận. Quá hạn bị `Jwt expired at ...`, sai `iss` bị `The iss claim is not valid`, sai `aud` bị `aud must contain orders-api`.",
+            "Với authorization server thật, khoá thường là RSA/EC và decoder lấy khoá từ JWKS (`NimbusJwtDecoder.withJwkSetUri(...)` hoặc `JwtDecoders.fromIssuerLocation(...)`); mẫu đó chưa được chạy trong bài. `aud` cũng phải khớp tên mà authorization server gắn cho API này, nên chỉnh phía authorization server cho đúng.",
+          ],
+          widgetTitle: "Chỉ chữ ký, và có policy",
+          compare: [
+            way(
+              "Chỉ kiểm tra chữ ký",
+              `NimbusJwtDecoder decoder = NimbusJwtDecoder
+    .withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+decoder.setJwtValidator(jwt -> OAuth2TokenValidatorResult.success());   // bỏ mọi policy`,
+              [
+                ask("Token quá hạn 10 phút", bad("Đã chạy: được nhận.")),
+                ask("Token do issuer khác ký cùng khoá, hoặc cấp cho `billing-api`", bad("Đã chạy: được nhận, vì chữ ký đúng.")),
+                ask("Payload bị sửa, `alg: none`, `HS512`", ok("Đã chạy: bị từ chối ở bước chữ ký và thuật toán.")),
+              ],
+              "Chữ ký chặn sửa token, không chặn token đúng chữ ký nhưng sai nơi dùng.",
+            ),
+            way(
+              "Decoder kèm policy iss, aud, exp",
+              `OAuth2TokenValidator<Jwt> audience = jwt -> jwt.getAudience().contains("orders-api")
+    ? OAuth2TokenValidatorResult.success()
+    : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "aud must contain orders-api", null));
+
+decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+    JwtValidators.createDefaultWithIssuer("https://auth.example.test"), audience));`,
+              [
+                ask("Token hợp lệ (`iss`, `aud` đúng, còn hạn)", ok("Đã chạy: `accepted sub=an role=USER`.")),
+                ask("Quá hạn", ok("Đã chạy: `Jwt expired at ...`.")),
+                ask("Sai `iss`", ok("Đã chạy: `The iss claim is not valid`.")),
+                ask("Sai `aud`", ok("Đã chạy: `aud must contain orders-api`.")),
+              ],
+              "Mỗi claim một câu hỏi riêng, thiếu câu nào là nhận nhầm token ở câu đó.",
+            ),
+          ],
+          takeaway: {
+            title: "Chuỗi nhân quả cần nhớ",
+            lines: ["Chữ ký đúng → payload chưa bị sửa → vẫn chưa biết token dành cho ai và còn hạn không → decoder cần policy `iss`, `aud`, `exp`."],
+          },
+          trap: {
+            title: "Dùng ID token làm access token",
+            text: "ID token cũng là JWT có chữ ký đúng của cùng authorization server, nhưng `aud` của nó là client, không phải API. Kiểm tra `aud` chặn đúng trường hợp này, nên đừng bỏ bước đó vì \"chữ ký đã khớp\".",
+          },
+          quiz: {
+            question: "`orders-api` nhận một JWT có chữ ký đúng, còn hạn, `iss` đúng, nhưng `aud` là `billing-api`. Nên làm gì?",
+            options: [
+              "Nhận, vì chữ ký đúng chứng tỏ token thật",
+              "Từ chối (401), vì token không dành cho API này",
+              "Nhận nếu người dùng trong `sub` có quyền ở `orders-api`",
+              "Chỉ từ chối khi token sắp hết hạn",
+            ],
+            answer: 1,
+            explain: "Chữ ký đúng chỉ chứng minh token do authorization server ký. `aud` cho biết token dành cho ai; decoder có policy `aud` từ chối ngay (đã chạy: `aud must contain orders-api`). Giả định: `aud` của API này được authorization server cấp đúng tên `orders-api`.",
+          },
+        },
+      ],
     },
     {
       id: "rotation",
@@ -619,9 +692,11 @@ SecurityFilterChain api(HttpSecurity http) throws Exception {
     { q: "Authorization Code flow gồm những bước nào?", a: "Client chuyển người dùng tới authorization server, người dùng đăng nhập và đồng ý, client nhận code ngắn hạn, đổi code lấy token. Dùng state chống CSRF và redirect_uri khớp chính xác." },
     { q: "PKCE hoạt động thế nào?", a: "Client sinh code_verifier, gửi challenge = BASE64URL(SHA256(verifier)) lúc xin code, rồi gửi verifier lúc đổi token. Kẻ chặn code không có verifier nên không đổi được. Dùng S256, không dùng plain." },
     { q: "Access token và ID token khác nhau thế nào?", a: "Access token cho API, ngắn hạn, mang scope. ID token cho client biết danh tính người dùng. Không dùng ID token để gọi API." },
-    { q: "Cần kiểm tra gì khi nhận JWT?", a: "Chữ ký (so hằng thời gian), thuật toán cố định phía server (loại alg none), exp, iss, aud. Payload chỉ base64 nên không tin khi chưa kiểm tra chữ ký." },
+    { q: "Cần kiểm tra gì khi nhận JWT?", a: "Chữ ký (so hằng thời gian), thuật toán cố định phía server (loại alg none), exp, iss, aud. Payload chỉ base64 nên không tin khi chưa kiểm tra chữ ký. Dùng decoder thư viện kèm policy, vì chữ ký đúng chưa nói token dành cho API nào." },
+    { q: "Token có chữ ký đúng nhưng aud là API khác thì sao?", a: "Từ chối. Chữ ký chỉ chứng minh token do authorization server ký; aud cho biết token dành cho ai. Spring có sẵn kiểm tra iss và exp (createDefaultWithIssuer), aud thì thêm validator." },
+    { q: "Token có đi qua trình duyệt trong Authorization Code flow không?", a: "Không đi qua URL chuyển hướng. App có backend (hoặc BFF) đổi code và giữ token, còn SPA thuần tự đổi code kèm PKCE nên token nằm trong app." },
     { q: "Refresh token rotation là gì?", a: "Mỗi lần dùng cấp token mới và vô hiệu token cũ. Token cũ bị dùng lại thì thu hồi cả nhóm. Người dùng thật phải đăng nhập lại, đó là cái giá để chặn kẻ đánh cắp." },
   ],
   modelAnswer:
-    "OAuth2 ủy quyền truy cập bằng access token có scope, OIDC thêm ID token để biết người dùng là ai. Em dùng Authorization Code kèm PKCE S256 cho ứng dụng có người dùng, nên kẻ chặn được code không đổi được token, và Client Credentials cho dịch vụ gọi dịch vụ. Khi nhận JWT em kiểm tra chữ ký, thuật toán cố định, exp, iss, aud, không tin payload chưa kiểm tra. Refresh token em xoay vòng và phát hiện dùng lại để thu hồi cả nhóm, lưu trong cookie HttpOnly, còn access token sống ngắn.",
+    "OAuth2 ủy quyền truy cập bằng access token có scope, OIDC thêm ID token để biết người dùng là ai. Em dùng Authorization Code kèm PKCE S256 cho ứng dụng có người dùng, nên kẻ chặn được code không đổi được token, và Client Credentials cho dịch vụ gọi dịch vụ. Token không đi qua URL chuyển hướng: app có backend giữ token, SPA thuần tự đổi code kèm PKCE. Khi nhận JWT em dùng decoder của thư viện với policy: chữ ký và thuật toán cố định, exp, iss, aud, vì chữ ký đúng mà aud sai thì vẫn là token của API khác. Refresh token em xoay vòng và phát hiện dùng lại để thu hồi cả nhóm, lưu trong cookie HttpOnly, còn access token sống ngắn.",
 };

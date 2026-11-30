@@ -364,7 +364,8 @@ export const httpBasics: Lesson = {
         "- **DevTools của trình duyệt**, tab **Network**: bấm vào một request để xem Headers (request và response), Payload (body gửi đi), Response, Timing (chờ DNS, kết nối, chờ server bao lâu). Bật **Preserve log** để không mất request khi trang chuyển hướng. Chuột phải chọn **Copy as cURL** để chạy lại đúng request đó trong terminal.",
         "Cách đọc nhanh khi có lỗi: nhìn **status** trước (họ nào), rồi **header** (`Content-Type` có đúng không, có `Authorization` không, có `Location` không), cuối cùng mới đọc body lỗi.",
         "Có một việc cần biết thêm: mỗi request cần một kết nối TCP, và mở kết nối tốn thời gian (với HTTPS còn thêm bước TLS). **HTTP/1.1 keep-alive** giữ kết nối mở sau response để request sau dùng lại. curl in rõ điều này khi gọi hai URL trong một lệnh.",
-        "Nhưng trên một kết nối HTTP/1.1, request phải đi **lần lượt**: response trước chưa xong thì request sau phải chờ. Trình duyệt bù lại bằng cách mở vài kết nối song song tới mỗi host (thường khoảng 6).",
+        "Nhưng HTTP/1.1 chỉ cho phép **trả lời theo đúng thứ tự đã hỏi** trên một kết nối. Ví dụ: hai khách đặt món qua cùng một quầy. Quầy HTTP/1.1 giao món theo lượt: món của khách đến trước chưa xong thì món làm xong sớm hơn của khách sau vẫn phải chờ. Quầy HTTP/2 giao món nào xong trước.",
+        "Chi tiết: về lý thuyết HTTP/1.1 cho gửi nhiều request liên tiếp mà chưa chờ response (gọi là pipelining, RFC 9112), nhưng response vẫn phải về theo thứ tự đó, và trình duyệt gần như không bật tính năng này. Vì vậy trên thực tế mỗi kết nối HTTP/1.1 thường chỉ có một request đang chờ, và trình duyệt bù bằng cách mở vài kết nối song song tới mỗi host (thường khoảng 6). Phần này dựa trên RFC, chưa chạy thử trong bài.",
         "**HTTP/2** giữ nguyên method, header, status, nhưng đổi cách gửi trên dây: dạng nhị phân thay vì văn bản, nén header, và **multiplexing**, nhiều request chạy đan xen trên **một** kết nối mà không phải chờ nhau. Client và server thỏa thuận dùng HTTP/2 trong lúc bắt tay TLS (ALPN). HTTP/3 đi xa hơn, chạy trên QUIC (UDP).",
         "**HTTPS** là HTTP chạy bên trong một kết nối **TLS**, cổng mặc định 443. Khi bắt đầu, server gửi **certificate** chứng minh nó đúng là tên miền bạn gọi (được một CA tin cậy ký), hai bên thỏa thuận khóa, rồi mọi thứ sau đó (path, header, cookie, `Authorization`, body) đều được mã hóa và chống sửa đổi trên đường đi. Người ở giữa vẫn thấy bạn kết nối tới IP và tên miền nào, nhưng không đọc được nội dung. Vì vậy cookie có `Secure` và token Bearer chỉ nên đi qua HTTPS.",
       ],
@@ -412,7 +413,7 @@ export const httpBasics: Lesson = {
       takeaway: {
         lines: [
           "Debug: xem status, rồi header, rồi body. Dùng `curl -v` hoặc tab Network, Copy as cURL để chạy lại.",
-          "Keep-alive dùng lại kết nối nhưng request đi lần lượt; HTTP/2 cho nhiều request chạy song song trên một kết nối.",
+          "Keep-alive dùng lại kết nối, nhưng HTTP/1.1 phải trả lời theo thứ tự đã hỏi; HTTP/2 cho phản hồi đan xen trên một kết nối.",
           "HTTPS = HTTP trong TLS: certificate chứng minh danh tính server, nội dung được mã hóa.",
         ],
       },
@@ -424,12 +425,12 @@ export const httpBasics: Lesson = {
         question: "Điểm khác chính của HTTP/2 so với HTTP/1.1 keep-alive là gì?",
         options: [
           "HTTP/2 có thêm method mới",
-          "HTTP/2 cho nhiều request và response đan xen trên một kết nối (multiplexing), không phải chờ nhau lần lượt",
+          "HTTP/2 cho nhiều request và response đan xen trên một kết nối (multiplexing), response nào xong trước có thể về trước",
           "HTTP/2 không dùng status code",
           "HTTP/1.1 không thể dùng lại kết nối",
         ],
         answer: 1,
-        explain: "Keep-alive của HTTP/1.1 đã dùng lại kết nối, nhưng mỗi lúc chỉ một request đang chờ trên kết nối đó. HTTP/2 đổi sang khung nhị phân nên nhiều stream chạy song song. Method, header và status giữ nguyên.",
+        explain: "Keep-alive của HTTP/1.1 đã dùng lại kết nối, nhưng response phải về theo đúng thứ tự request (trên thực tế trình duyệt thường chỉ để một request chờ trên mỗi kết nối). HTTP/2 đổi sang khung nhị phân nên nhiều stream đan xen, response xong trước về trước. Method, header và status giữ nguyên.",
       },
     },
   ],
@@ -446,7 +447,7 @@ export const httpBasics: Lesson = {
     { q: "Response 201 nên có header gì?", a: "`Location` trỏ tới resource vừa tạo." },
     { q: "Cookie, session, token khác nhau thế nào?", a: "Cookie là cách chuyên chở trong trình duyệt. Session là trạng thái lưu ở server, client giữ id. Token là thông tin đã ký client tự mang." },
     { q: "Ba thuộc tính cookie nên bật cho session?", a: "`HttpOnly` (JS không đọc được), `Secure` (chỉ đi HTTPS), `SameSite` (giảm CSRF)." },
-    { q: "Keep-alive và HTTP/2 multiplexing?", a: "Keep-alive dùng lại kết nối nhưng request đi lần lượt. HTTP/2 chạy nhiều request đan xen trên một kết nối." },
+    { q: "Keep-alive và HTTP/2 multiplexing?", a: "Keep-alive dùng lại kết nối nhưng HTTP/1.1 phải trả lời theo thứ tự đã hỏi. HTTP/2 chạy nhiều request đan xen trên một kết nối, response xong trước có thể về trước." },
     { q: "HTTPS bảo vệ những gì?", a: "Xác thực server qua certificate, mã hóa và chống sửa path, header, cookie, body. Tên miền và IP đích vẫn lộ." },
   ],
 };

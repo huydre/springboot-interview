@@ -180,7 +180,8 @@ GET /api/jobs/42  -> 200 {"status":"SUCCEEDED","result":"/api/reports/42/file"}`
         "- **B**: retry đúng K1, body X.",
         "- **C**: K1 nhưng body đổi thành Y.",
         "- **D**: key mới K2.",
-        "Hai request cùng key đến đồng thời: nếu server đọc trước (tìm key theo id) thì cả hai đều thấy chưa có. Unique constraint trên key chặn request ghi sau (trả 409). Tốt hơn nữa là **insert key với trạng thái `PROCESSING` trước** rồi mới gọi cổng thanh toán: request thứ hai đụng PRIMARY KEY ngay lúc insert, trước khi cổng thanh toán bị gọi lần nữa.",
+        "Hai request cùng key đến đồng thời: nếu server đọc trước (tìm key theo id) thì cả hai đều thấy chưa có. Unique constraint trên key chặn request ghi sau (trả 409). Tốt hơn nữa là **insert key với trạng thái `PROCESSING` trước** rồi mới gọi cổng thanh toán: request thứ hai đụng PRIMARY KEY ngay lúc insert, nên **request trùng đó** không gọi cổng thanh toán.",
+        "Giới hạn cần biết: khoá trong DB chỉ chặn hai lượt cùng chạy trong hệ thống của bạn. Nó không biết chuyện xảy ra bên ngoài. Nếu server gọi cổng, cổng đã trừ tiền, rồi server chết hoặc timeout trước khi lưu kết quả, thì key đang ở `PROCESSING` và không ai biết tiền đã trừ chưa. Ví dụ: máy POS in lỗi sau khi khách quẹt thẻ; thu ngân phải tra giao dịch cũ trước khi tạo lần thu mới. Phần con bên dưới nói cách xử lý.",
         "Giữ key 24 giờ đến 7 ngày. Thanh toán thì ưu tiên lưu key trong DB cùng transaction. Có thể thêm Redis phía trước làm lớp lọc nhanh (lệnh `SET key value NX EX` chỉ ghi khi key chưa có, kèm thời hạn; xem bài Redis).",
         "Key khác gì unique constraint trên `orderId`? Unique `orderId` cấm thanh toán một đơn lần thứ hai, kể cả khi lần đầu thất bại thật. Key đại diện cho một lần thử cụ thể, nên thanh toán lại với key mới vẫn được.",
       ],
@@ -232,7 +233,7 @@ GET /api/jobs/42  -> 200 {"status":"SUCCEEDED","result":"/api/reports/42/file"}`
       ],
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
-        lines: ["Insert key `PROCESSING` trước → request trùng đụng PRIMARY KEY ngay lúc insert → cổng thanh toán không bị gọi lần hai."],
+        lines: ["Insert key `PROCESSING` trước → request trùng đụng PRIMARY KEY ngay lúc insert → request đó không gọi cổng thanh toán.", "Chưa rõ cổng đã trừ tiền hay chưa (timeout, server chết) thì key vẫn phải giữ nguyên và việc quyết định thuộc về đối soát, không phải một lần gọi lại."],
       },
       quiz: {
         question: "Idempotency-Key khác unique constraint trên orderId thế nào?",
@@ -245,6 +246,65 @@ GET /api/jobs/42  -> 200 {"status":"SUCCEEDED","result":"/api/reports/42/file"}`
         answer: 1,
         explain: "Hai cách có thể dùng cùng nhau.",
       },
+      parts: [
+        {
+          id: "unknown-outcome",
+          senior: true,
+          title: "Chưa biết cổng đã trừ tiền chưa",
+          intro: [
+            "Tình huống: server insert key `K1` ở `PROCESSING`, gọi cổng thanh toán, rồi nhận timeout. Tiền đã trừ hay chưa? **Chưa biết.** Có ba việc không được làm:",
+            "- **Xoá key rồi cho client retry**: lần retry gọi cổng một lần nữa và có thể trừ tiền hai lần.",
+            "- **Coi timeout là thất bại và đánh dấu `FAILED`**: nếu cổng thật ra đã trừ tiền, bạn mất dấu một khoản đã thu.",
+            "- **Coi timeout là thành công**: ngược lại, đơn được ghi đã trả mà tiền chưa về.",
+            "Cách làm đúng là coi đây là trạng thái thứ ba, `UNKNOWN`, rồi giải bằng hai lớp:",
+            "- **Truyền cùng key cho cổng thanh toán** (nhiều cổng nhận header idempotency của riêng họ; xem tài liệu cổng bạn dùng). Gọi lại với cùng key trả kết quả của lần đầu thay vì trừ thêm.",
+            "- **Đối soát**: một job hỏi cổng bằng mã giao dịch của bạn, rồi chuyển `UNKNOWN` thành `SUCCEEDED` hoặc `FAILED` theo câu trả lời của cổng, kèm ghi log để người xử lý theo dõi.",
+            "Hai lớp này nằm ngoài DB của bạn, nên bài này chỉ mô tả cách làm, chưa chạy với cổng thật.",
+          ],
+          widgetTitle: "Timeout sau khi gọi cổng",
+          compare: [
+            way(
+              "Xoá key rồi cho retry",
+              `// timeout từ cổng
+idempotencyRepo.deleteById(key);   // "để client thử lại cho sạch"
+return ResponseEntity.status(504).build();`,
+              [
+                ask("Cổng đã trừ tiền trước khi timeout", bad("Client retry, lần gọi mới trừ tiền thêm một lần.")),
+                ask("Cổng chưa trừ tiền", ok("Retry thành công, nhưng đây chỉ là may mắn vì bạn không biết trường hợp nào đang xảy ra.")),
+              ],
+              "Mất khoá đúng lúc cần nó nhất.",
+            ),
+            way(
+              "Giữ key, đánh dấu UNKNOWN và đối soát",
+              `// timeout từ cổng
+idempotencyRepo.markUnknown(key);        // giữ key, chưa kết luận
+reconcileQueue.add(key);                 // job hỏi cổng theo mã giao dịch
+return ResponseEntity.accepted().build(); // 202, kết quả sẽ có sau`,
+              [
+                ask("Client retry cùng key khi còn `UNKNOWN`", ok("Server trả trạng thái hiện tại (đang chờ đối soát), không gọi cổng lần nữa.")),
+                ask("Cổng báo đã trừ tiền", ok("Job chuyển `SUCCEEDED`, lần retry sau nhận kết quả cũ.")),
+                ask("Cổng báo không có giao dịch", ok("Job chuyển `FAILED`; client dùng key mới nếu muốn thử lại.")),
+              ],
+              "Chưa biết thì giữ nguyên chứng cứ và hỏi lại nguồn sự thật.",
+            ),
+          ],
+          takeaway: {
+            title: "Chuỗi nhân quả cần nhớ",
+            lines: ["Timeout sau khi gọi cổng → chưa biết tiền đã trừ hay chưa → giữ key ở `UNKNOWN` → đối soát với cổng bằng mã giao dịch → mới kết luận."],
+          },
+          quiz: {
+            question: "Server gọi cổng thanh toán, cổng timeout, key đang ở `PROCESSING`. Xử lý nào đúng nhất?",
+            options: [
+              "Xoá key và trả 500 để client retry",
+              "Đánh dấu `FAILED` vì không nhận được phản hồi",
+              "Giữ key, đánh dấu `UNKNOWN`, rồi đối soát với cổng bằng mã giao dịch hoặc retry cùng key tới cổng nếu cổng hỗ trợ",
+              "Đánh dấu `SUCCEEDED` để khỏi mất đơn",
+            ],
+            answer: 2,
+            explain: "Timeout không cho biết cổng đã xử lý hay chưa. Chỉ nguồn sự thật bên ngoài (cổng) mới trả lời được; hai lựa chọn kia đoán, và đoán sai là trừ hai lần hoặc mất một khoản đã thu. Giả định: cổng có cách tra giao dịch theo mã của bạn.",
+          },
+        },
+      ],
     },
     {
       id: "paging",
@@ -483,5 +543,5 @@ public interface OrderMapper {
     },
   ],
   modelAnswer:
-    "URL là danh từ chỉ resource, method nói hành động. GET, PUT, DELETE là idempotent, POST thì không, PATCH tuỳ nội dung; PUT thay toàn bộ, PATCH sửa một phần. Em trả status đúng nghĩa: 401 khi chưa xác thực hoặc token hết hạn, 403 khi không đủ quyền, 409 khi xung đột trạng thái, 422 khi vi phạm nghiệp vụ, 429 kèm Retry-After. Với POST thanh toán em yêu cầu Idempotency-Key do client sinh và dùng lại khi retry, server lưu key có unique constraint cùng hash body; em đã thử 4 lần gọi gồm một lần retry thì cổng thanh toán chỉ bị gọi 2 lần. Em giới hạn page size, versioning bằng /api/v1 và chỉ thêm chứ không xoá hay đổi nghĩa field. Lỗi trả theo ProblemDetail từ một RestControllerAdvice, và em luôn map sang DTO bằng record thay vì trả entity.",
+    "URL là danh từ chỉ resource, method nói hành động. GET, PUT, DELETE là idempotent, POST thì không, PATCH tuỳ nội dung; PUT thay toàn bộ, PATCH sửa một phần. Em trả status đúng nghĩa: 401 khi chưa xác thực hoặc token hết hạn, 403 khi không đủ quyền, 409 khi xung đột trạng thái, 422 khi vi phạm nghiệp vụ, 429 kèm Retry-After. Với POST thanh toán em yêu cầu Idempotency-Key do client sinh và dùng lại khi retry, server lưu key có unique constraint cùng hash body; em đã thử 4 lần gọi gồm một lần retry thì cổng thanh toán chỉ bị gọi 2 lần. Khoá trong DB chỉ chặn hai lượt cùng chạy; khi timeout mà chưa biết cổng đã trừ tiền chưa thì em giữ key ở trạng thái UNKNOWN và đối soát với cổng, không xoá key rồi cho retry. Em giới hạn page size, versioning bằng /api/v1 và chỉ thêm chứ không xoá hay đổi nghĩa field. Lỗi trả theo ProblemDetail từ một RestControllerAdvice, và em luôn map sang DTO bằng record thay vì trả entity.",
 };
