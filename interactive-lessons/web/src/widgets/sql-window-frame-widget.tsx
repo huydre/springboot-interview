@@ -22,6 +22,8 @@ type Dataset = {
   /** Shorter WHERE shown in the code box. */
   whereShown: string;
   windowOrder: string;
+  /** Unique column added to the window order for LAG and SUM, so ties do not make them depend on row order. */
+  tieBreaker?: string;
   /** Column fed into LAG and SUM. */
   value: string;
   orderBy: string;
@@ -33,9 +35,10 @@ const DATASETS: Record<DatasetKey, Dataset> = {
     label: "Số dư theo chi nhánh",
     columns: ["company_id", "account_id", "working_balance"],
     from: "account",
-    where: "account_id IN ('1000000002','1000000006','1000000070','1000000007','1000000008','1000000010','1000000024','1000000085')",
+    where: "account_id IN ('1000000002','1000000006','1000000042','1000000007','1000000008','1000000010','1000000024','1000000085')",
     whereShown: "account_id IN (...)  -- 8 tài khoản mẫu của 2 chi nhánh",
     windowOrder: "working_balance DESC",
+    tieBreaker: "account_id",
     value: "working_balance",
     orderBy: "company_id, working_balance DESC, account_id",
     note: "Hai tài khoản 1000000008 và 1000000010 cùng số dư: RANK và DENSE_RANK cho cùng hạng, ROW_NUMBER vẫn cho hai số khác nhau.",
@@ -57,7 +60,9 @@ const BANDS = ["var(--blue)", "var(--amber)", "var(--green)"];
 
 const fnSql = (fn: Fn, d: Dataset) => {
   const partition = `PARTITION BY ${d.columns[0]}`;
-  const over = `OVER (${partition} ORDER BY ${d.windowOrder})`;
+  // Ranking functions need ties to stay ties. LAG and SUM need a total order, so a unique column breaks them.
+  const order = (fn === "lag" || fn === "sum") && d.tieBreaker ? `${d.windowOrder}, ${d.tieBreaker}` : d.windowOrder;
+  const over = `OVER (${partition} ORDER BY ${order})`;
   switch (fn) {
     case "row_number": return `ROW_NUMBER() ${over}`;
     case "rank": return `RANK() ${over}`;

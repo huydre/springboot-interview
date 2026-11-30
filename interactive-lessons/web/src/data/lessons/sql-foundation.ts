@@ -187,7 +187,7 @@ export const sqlFoundation: Lesson = {
           id: "fk-on-delete",
           title: "ON DELETE: xoá dòng cha thì dòng con ra sao",
           intro: [
-            "Khoá ngoại chặn xoá dòng cha khi còn dòng con. Đó chỉ là hành vi mặc định. Tình huống: hồ sơ khách có hai giấy tờ đính kèm, khi xoá hồ sơ thì hai giấy tờ đó nên bị chặn, bị xoá theo, hay giữ lại nhưng không còn thuộc ai? Mỗi lựa chọn là một vế `ON DELETE` khai báo ngay trên khoá ngoại:",
+            "Ví dụ dễ hình dung: xoá một playlist còn bài trong đó. Hệ thống có thể chặn xoá, xoá luôn các mục trong playlist, hoặc giữ các mục và bỏ liên kết với playlist. PostgreSQL mặc định chọn cách thứ nhất: chặn xoá dòng cha còn được tham chiếu, trừ khi bạn chọn cách xử lý khác như `CASCADE` hay `SET NULL`. Tình huống trong bài: hồ sơ khách có hai giấy tờ đính kèm, khi xoá hồ sơ thì hai giấy tờ đó nên bị chặn, bị xoá theo, hay giữ lại nhưng không còn thuộc ai? Mỗi lựa chọn là một vế `ON DELETE` khai báo ngay trên khoá ngoại:",
             "- **`NO ACTION`** (mặc định) và **`RESTRICT`**: từ chối lệnh xoá. Khác biệt giữa hai cái chỉ là chi tiết về thời điểm kiểm tra, chưa cần bận tâm ở bài này.",
             "- **`CASCADE`**: xoá luôn các dòng con.",
             "- **`SET NULL`**: giữ dòng con, đặt cột khoá ngoại thành `NULL` (cột phải cho phép `NULL`).",

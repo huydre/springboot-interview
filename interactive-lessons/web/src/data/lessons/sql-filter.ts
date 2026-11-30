@@ -285,7 +285,7 @@ export const sqlFilter: Lesson = {
       id: "order-by",
       trap: {
         title: "DESC đẩy NULL lên đầu",
-        text: "PostgreSQL coi NULL là lớn nhất, nên `ORDER BY birth_date DESC LIMIT 5` để tìm 5 khách trẻ nhất lại trả về 5 công ty có `birth_date` NULL. Thêm `NULLS LAST` để NULL xuống cuối.",
+        text: "PostgreSQL coi NULL là lớn nhất, nên `ORDER BY birth_date DESC LIMIT 5` để tìm 5 khách trẻ nhất lại trả về 5 công ty có `birth_date` NULL. Muốn bỏ hẳn khách chưa có ngày sinh thì thêm `WHERE birth_date IS NOT NULL`; `NULLS LAST` chỉ đẩy NULL xuống cuối chứ không loại chúng.",
       },
       title: "Phần 5: ORDER BY, thứ tự và NULL",
       scene: "order-by",
@@ -303,11 +303,11 @@ export const sqlFilter: Lesson = {
           hint: "Chiều giảm dần của cột thứ hai.",
         },
         {
-          prompt: "Tìm 5 khách trẻ nhất (ngày sinh mới nhất), bỏ qua khách không có ngày sinh bằng cách đẩy NULL xuống cuối. Cột: `customer_id`, `short_name`, `birth_date`.",
-          starter: "SELECT customer_id, short_name, birth_date\nFROM customer\nORDER BY birth_date DESC ____\nLIMIT 5;",
-          solution: "SELECT customer_id, short_name, birth_date FROM customer ORDER BY birth_date DESC NULLS LAST LIMIT 5",
+          prompt: "Tìm 5 khách trẻ nhất (ngày sinh mới nhất). Muốn bỏ hẳn khách chưa có ngày sinh thì lọc `IS NOT NULL` (`NULLS LAST` chỉ đẩy NULL xuống cuối chứ không loại), rồi thêm `customer_id` để phá hoà khi hai khách cùng ngày sinh. Cột: `customer_id`, `short_name`, `birth_date`. Kết quả đúng: 100018, 100003, 100013, 100020, 100026.",
+          starter: "SELECT customer_id, short_name, birth_date\nFROM customer\nWHERE ____\nORDER BY birth_date DESC, customer_id\nLIMIT 5;",
+          solution: "SELECT customer_id, short_name, birth_date FROM customer WHERE birth_date IS NOT NULL ORDER BY birth_date DESC, customer_id LIMIT 5",
           ordered: true,
-          hint: "NULLS đi kèm FIRST hoặc LAST.",
+          hint: "Điều kiện bỏ NULL viết bằng IS NOT NULL, không dùng <> NULL.",
         },
         {
           prompt: "Tìm 3 tài khoản âm nhiều nhất (số dư nhỏ nhất, chỉ xét `working_balance < 0`). Cột: `account_id`, `working_balance`.",
@@ -315,6 +315,13 @@ export const sqlFilter: Lesson = {
           solution: "SELECT account_id, working_balance FROM account WHERE working_balance < 0 ORDER BY working_balance ASC LIMIT 3",
           ordered: true,
           hint: "Số âm càng lớn về độ lớn thì càng nhỏ, nên xếp tăng dần rồi lấy 3 dòng đầu.",
+        },
+        {
+          prompt: "Bảng nhỏ ba khách (dựng bằng `VALUES`): `a` và `b` cùng sinh 1990-05-01, `c` chưa có ngày sinh (NULL). Tính tay trước: `ORDER BY sinh DESC` đặt `c` lên đầu (NULL coi là lớn nhất), còn `a` và `b` hoà nhau nên thứ tự giữa chúng không được hứa. Hãy lấy khách có ngày sinh, mới nhất trước, hoà thì theo `id`. Kết quả đúng 2 dòng: a, b.",
+          starter: "WITH k(id, sinh) AS (\n  VALUES ('a', DATE '1990-05-01'), ('b', DATE '1990-05-01'), ('c', NULL::date)\n)\nSELECT id FROM k\nWHERE ____\nORDER BY sinh DESC, id;",
+          solution: "WITH k(id, sinh) AS (VALUES ('a', DATE '1990-05-01'), ('b', DATE '1990-05-01'), ('c', NULL::date)) SELECT id FROM k WHERE sinh IS NOT NULL ORDER BY sinh DESC, id",
+          ordered: true,
+          hint: "Chỗ trống là điều kiện loại dòng có sinh chưa biết: sinh IS NOT NULL.",
         },
       ],
       quiz: {
@@ -326,7 +333,7 @@ export const sqlFilter: Lesson = {
           "5 dòng ngẫu nhiên, vì LIMIT bỏ qua ORDER BY",
         ],
         answer: 2,
-        explain: "Có 8 khách doanh nghiệp NULL ngày sinh, và PostgreSQL xếp NULL lên đầu khi giảm dần, nên cả 5 dòng đều là công ty. Muốn 5 khách trẻ nhất phải thêm NULLS LAST. LIMIT chạy sau ORDER BY chứ không bỏ qua nó.",
+        explain: "Có 8 khách doanh nghiệp NULL ngày sinh, và PostgreSQL xếp NULL lên đầu khi giảm dần, nên cả 5 dòng đều là công ty. Muốn 5 khách trẻ nhất thì loại NULL bằng `WHERE birth_date IS NOT NULL` (hoặc xếp NULL xuống cuối bằng NULLS LAST, nhưng NULL vẫn còn trong kết quả nếu có ít hơn 5 khách có ngày sinh). LIMIT chạy sau ORDER BY chứ không bỏ qua nó.",
       },
     },
     {

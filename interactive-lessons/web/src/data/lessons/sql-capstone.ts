@@ -1,8 +1,28 @@
 import timeline from "../timelines/sql-capstone.json";
 import type { Lesson, Scene } from "../types";
+import type { SqlExerciseEx } from "../../lib/sql-grader";
 
 // SQL course, lesson 13 (capstone). Every query and every number quoted in the text was run on PostgreSQL (PGlite) against data/sql/t24-bank.sql.
 // Video not rendered yet: scenes stay empty until publish; scene ids below equal the section ids.
+// These two start from data made wrong on purpose (`setup`), which the SqlExercise type does not declare, so they are built as typed constants first.
+const reconcileCheck: SqlExerciseEx = {
+  prompt: "Bài 9. Trước khi chạy, hệ thống đã tự làm lệch số dư tài khoản `1000000044` thêm 2500000 (đoạn lệnh chuẩn bị nằm trên ô soạn thảo, bạn không cần viết). Viết truy vấn đối soát: hiện `account_id`, `working_balance`, `tong_but_toan` (tổng `amount` của tài khoản, 0 nếu không có bút toán) và `chenh_lech` (số dư trừ tổng bút toán), chỉ giữ tài khoản có số dư khác tổng bút toán. Kết quả đúng có 1 dòng: 1000000044, 123423000.00, 120923000.00, chênh lệch 2500000.00.",
+  setup: "UPDATE account SET working_balance = working_balance + 2500000 WHERE account_id = '1000000044';",
+  starter: "SELECT a.account_id,\n       a.working_balance,\n       COALESCE(sum(s.amount), 0) AS tong_but_toan,\n       a.working_balance - COALESCE(sum(s.amount), 0) AS chenh_lech\nFROM account a\nLEFT JOIN stmt_entry s ON s.account_id = a.account_id\nGROUP BY a.account_id, a.working_balance\n____ a.working_balance <> COALESCE(sum(s.amount), 0)\nORDER BY a.account_id;",
+  solution: "SELECT a.account_id, a.working_balance, COALESCE(sum(s.amount), 0) AS tong_but_toan, a.working_balance - COALESCE(sum(s.amount), 0) AS chenh_lech FROM account a LEFT JOIN stmt_entry s ON s.account_id = a.account_id GROUP BY a.account_id, a.working_balance HAVING a.working_balance <> COALESCE(sum(s.amount), 0) ORDER BY a.account_id",
+  hint: "Điều kiện lọc trên kết quả của SUM phải đặt ở mệnh đề dành riêng cho điều kiện sau khi gom nhóm.",
+  ordered: true,
+};
+
+const reconcileFix: SqlExerciseEx = {
+  prompt: "Bài 10. Trước khi chạy, hệ thống làm lệch số dư của `1000000044` (thêm 2500000) và cả `1000000045` (bớt 500000; tài khoản này đang chờ bộ phận khác điều tra, đừng sửa). Hãy viết một `UPDATE` sửa số dư của **đúng tài khoản `1000000044`** về bằng tổng `amount` các bút toán của nó (dùng subquery trong `SET`, có `WHERE`). Thêm `RETURNING account_id, working_balance` để thấy dòng vừa sửa. Sau khi chạy, truy vấn kiểm tra phải cho đúng 1 tài khoản còn lệch (1000000045), số dư 1000000044 là 120923000.00, số dư 1000000045 vẫn là 121379000.00, và `RETURNING` trả đúng một dòng: 1000000044, 120923000.00.",
+  setup: "UPDATE account SET working_balance = working_balance + 2500000 WHERE account_id = '1000000044';\nUPDATE account SET working_balance = working_balance - 500000 WHERE account_id = '1000000045';",
+  starter: "UPDATE account a\nSET working_balance = (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = ____)\nWHERE ____\nRETURNING account_id, working_balance;",
+  solution: "UPDATE account a SET working_balance = (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = a.account_id) WHERE a.account_id = '1000000044' RETURNING account_id, working_balance",
+  verify: "SELECT (SELECT count(*) FROM account a WHERE a.working_balance <> (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = a.account_id)) AS so_tai_khoan_lech, (SELECT working_balance FROM account WHERE account_id = '1000000044') AS so_du_1000000044, (SELECT working_balance FROM account WHERE account_id = '1000000045') AS so_du_1000000045, (SELECT sum(working_balance) FROM account WHERE account_id NOT IN ('1000000044', '1000000045')) AS tong_so_du_cac_tai_khoan_con_lai",
+  hint: "Trong subquery, so khớp account_id của bút toán với account_id của dòng đang được sửa (alias a). WHERE chỉ chọn tài khoản 1000000044. Đừng quên RETURNING.",
+};
+
 export const sqlCapstone: Lesson = {
   slug: "sql-capstone",
   crumb: "Bài tập tổng hợp",
@@ -235,31 +255,20 @@ export const sqlCapstone: Lesson = {
       id: "reconcile-fix",
       trap: {
         title: "Đối soát ra 0 dòng chưa chắc là tốt",
-        text: "Truy vấn sai cũng có thể ra 0 dòng (ví dụ quên `HAVING` hay so nhầm cột). Phép thử +2.500.000 vào tài khoản `1000000044` kiểm tra đúng chỗ đó: nếu `HAVING` đúng thì phải thấy một dòng lệch. Còn `LEFT JOIN` và `COALESCE(SUM(...), 0)` là để phòng trước: hiện cả 85 tài khoản đều có bút toán, nhưng một tài khoản mới mở chưa có bút toán nào sẽ biến mất khỏi kết quả nếu dùng `JOIN` thường.",
+        text: "Truy vấn sai cũng có thể ra 0 dòng (ví dụ quên `HAVING` hay so nhầm cột). Phép thử +2.500.000 vào tài khoản `1000000044` (hệ thống tự làm lệch trước khi chạy) kiểm tra đúng chỗ đó: nếu `HAVING` đúng thì phải thấy một dòng lệch. Còn `LEFT JOIN` và `COALESCE(SUM(...), 0)` là để phòng trước: hiện cả 85 tài khoản đều có bút toán, nhưng một tài khoản mới mở chưa có bút toán nào sẽ biến mất khỏi kết quả nếu dùng `JOIN` thường.",
       },
       title: "Phần 5: Đối soát và sửa dữ liệu",
       scene: "reconcile-fix",
       intro: [
         "**Đối soát** (reconciliation) là so hai nguồn số liệu cần phải khớp nhau. Ở T24, số dư `account.working_balance` phải bằng tổng `stmt_entry.amount` của chính tài khoản đó. Truy vấn đối soát: ghép mỗi tài khoản với tổng bút toán của nó rồi giữ những tài khoản lệch. Dùng `LEFT JOIN` để tài khoản chưa có bút toán nào không biến mất, và `COALESCE(SUM(...), 0)` để tổng NULL thành 0:\n`SELECT a.account_id, a.working_balance, COALESCE(SUM(s.amount), 0) AS tong_but_toan FROM account a LEFT JOIN stmt_entry s ON s.account_id = a.account_id GROUP BY a.account_id, a.working_balance HAVING a.working_balance <> COALESCE(SUM(s.amount), 0)`.",
-        "Trên dữ liệu sạch, truy vấn này trả về **0 dòng**: cả 85 tài khoản đều khớp (và cả 85 đều có bút toán). Bài 9 thử xem truy vấn có bắt được lỗi hay không (xem khung bẫy): một `UPDATE` ở đầu script làm lệch số dư tài khoản `1000000044` thêm 2.500.000, bạn viết truy vấn đối soát và phải thấy đúng một dòng lệch.",
+        "Trên dữ liệu sạch, truy vấn này trả về **0 dòng**: cả 85 tài khoản đều khớp (và cả 85 đều có bút toán). Bài 9 thử xem truy vấn có bắt được lỗi hay không (xem khung bẫy): trước mỗi lần chạy, hệ thống tự làm lệch số dư tài khoản `1000000044` thêm 2.500.000 (đoạn lệnh chuẩn bị hiện ngay trên ô soạn thảo), bạn viết truy vấn đối soát và phải thấy đúng một dòng lệch.",
+        "Ví dụ nhỏ tính tay cho bài 10: sổ bút toán của một tài khoản cộng được 100, nhưng số dư ghi 125. Bài đạt khi số dư về 100, `RETURNING` trả đúng dòng vừa sửa (mã tài khoản và 100), và các tài khoản khác không đổi. Vì vậy hệ thống cố ý chuẩn bị sẵn hai tài khoản lệch: tài khoản bạn được giao sửa và một tài khoản \"mồi\" mà bạn không được đụng tới.",
         "Bài 10 là bước sửa. Khi hai nguồn lệch, nguồn nào đúng? Với ngân hàng, **sổ bút toán là bản gốc** (mỗi lần tiền ra vào đều có dòng riêng), còn số dư là con số tổng hợp, nên ta sửa số dư theo tổng bút toán. Luôn có `WHERE` khi `UPDATE`, nếu không bạn sửa cả bảng.",
-        "Giá trị mới trong `SET` không nhất thiết là hằng số: nó có thể là một **subquery trả về đúng một giá trị**. Ví dụ `UPDATE account a SET working_balance = (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = a.account_id) WHERE a.account_id = 'X'`. Đặt alias `a` cho bảng đang sửa, rồi trong subquery so `s.account_id = a.account_id`: đây là subquery tương quan (bài 8), chạy lại cho từng dòng được sửa, nên mỗi tài khoản nhận tổng bút toán của chính nó. Subquery phải ra một giá trị; nếu không có bút toán nào khớp, `sum` trả về NULL, và vì `working_balance` là `NOT NULL` nên PostgreSQL báo lỗi `null value in column \"working_balance\" ... violates not-null constraint`. Vì vậy `WHERE` chỉ chọn những tài khoản bạn chắc có bút toán. Bài này chấm bằng `verify`: sau khi chạy lệnh của bạn, hệ thống chạy một truy vấn kiểm tra và so với đáp án mẫu. Trong thực tế, hãy chạy trong một transaction và xem kết quả trước khi `COMMIT`.",
+        "Giá trị mới trong `SET` không nhất thiết là hằng số: nó có thể là một **subquery trả về đúng một giá trị**. Ví dụ `UPDATE account a SET working_balance = (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = a.account_id) WHERE a.account_id = 'X'`. Đặt alias `a` cho bảng đang sửa, rồi trong subquery so `s.account_id = a.account_id`: đây là subquery tương quan (bài 8), chạy lại cho từng dòng được sửa, nên mỗi tài khoản nhận tổng bút toán của chính nó. Subquery phải ra một giá trị; nếu không có bút toán nào khớp, `sum` trả về NULL, và vì `working_balance` là `NOT NULL` nên PostgreSQL báo lỗi `null value in column \"working_balance\" ... violates not-null constraint`. Vì vậy `WHERE` chỉ chọn những tài khoản bạn chắc có bút toán. Bài này chấm bằng `verify`: hệ thống dựng dữ liệu đã lệch sẵn, chạy lệnh của bạn rồi chạy một truy vấn kiểm tra, so cả dữ liệu sau khi chạy lẫn các dòng `RETURNING` với đáp án mẫu. Nếu bạn không sửa gì, hoặc sửa nhầm tài khoản, bài không đạt. Mỗi lần chạy đều bắt đầu từ dữ liệu gốc cộng đoạn chuẩn bị, và việc chấm chạy trên một cơ sở dữ liệu riêng nên không ảnh hưởng đến các widget trong bài. Trong thực tế, hãy chạy trong một transaction và xem kết quả trước khi `COMMIT`.",
       ],
       sql: [
-        {
-          prompt: "Bài 9. Đoạn script dưới đã có sẵn một `UPDATE` cố tình làm lệch số dư tài khoản `1000000044` thêm 2500000 (đừng sửa nó). Viết truy vấn đối soát ngay phía dưới: hiện `account_id`, `working_balance`, `tong_but_toan` (tổng `amount` của tài khoản, 0 nếu không có bút toán) và `chenh_lech` (số dư trừ tổng bút toán), chỉ giữ tài khoản có số dư khác tổng bút toán. Kết quả đúng có 1 dòng: 1000000044, 123423000.00, 120923000.00, chênh lệch 2500000.00.",
-          starter: "UPDATE account SET working_balance = working_balance + 2500000 WHERE account_id = '1000000044';\n\nSELECT a.account_id,\n       a.working_balance,\n       COALESCE(sum(s.amount), 0) AS tong_but_toan,\n       a.working_balance - COALESCE(sum(s.amount), 0) AS chenh_lech\nFROM account a\nLEFT JOIN stmt_entry s ON s.account_id = a.account_id\nGROUP BY a.account_id, a.working_balance\n____ a.working_balance <> COALESCE(sum(s.amount), 0)\nORDER BY a.account_id;",
-          solution: "UPDATE account SET working_balance = working_balance + 2500000 WHERE account_id = '1000000044'; SELECT a.account_id, a.working_balance, COALESCE(sum(s.amount), 0) AS tong_but_toan, a.working_balance - COALESCE(sum(s.amount), 0) AS chenh_lech FROM account a LEFT JOIN stmt_entry s ON s.account_id = a.account_id GROUP BY a.account_id, a.working_balance HAVING a.working_balance <> COALESCE(sum(s.amount), 0) ORDER BY a.account_id",
-          hint: "Điều kiện lọc trên kết quả của SUM phải đặt ở mệnh đề dành riêng cho điều kiện sau khi gom nhóm.",
-          ordered: true,
-        },
-        {
-          prompt: "Bài 10. Script dưới bắt đầu bằng cùng `UPDATE` gây lệch số dư của `1000000044`. Hãy viết thêm một `UPDATE` sửa số dư của **đúng tài khoản đó** về bằng tổng `amount` các bút toán của nó (dùng subquery trong `SET`, có `WHERE`). Thêm `RETURNING account_id, working_balance` để thấy dòng vừa sửa. Sau khi chạy, truy vấn kiểm tra phải cho 0 tài khoản còn lệch và số dư của 1000000044 là 120923000.00.",
-          starter: "UPDATE account SET working_balance = working_balance + 2500000 WHERE account_id = '1000000044';\n\nUPDATE account a\nSET working_balance = (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = ____)\nWHERE ____\nRETURNING account_id, working_balance;",
-          solution: "UPDATE account SET working_balance = working_balance + 2500000 WHERE account_id = '1000000044'; UPDATE account a SET working_balance = (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = a.account_id) WHERE a.account_id = '1000000044' RETURNING account_id, working_balance",
-          verify: "SELECT (SELECT count(*) FROM account a WHERE a.working_balance <> (SELECT sum(s.amount) FROM stmt_entry s WHERE s.account_id = a.account_id)) AS so_tai_khoan_lech, (SELECT working_balance FROM account WHERE account_id = '1000000044') AS so_du_1000000044",
-          hint: "Trong subquery, so khớp account_id của bút toán với account_id của dòng đang được sửa (alias a). WHERE chỉ chọn tài khoản 1000000044.",
-        },
+        reconcileCheck,
+        reconcileFix,
       ],
       takeaway: {
         lines: [

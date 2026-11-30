@@ -218,12 +218,13 @@ export const sqlJoin: Lesson = {
           id: "on-vs-where",
           title: "Điều kiện ở ON hay ở WHERE",
           intro: [
+        "Ví dụ nhỏ trước, tính tay được: ba học sinh An, Bình, Chi; bảng bài nộp có hai dòng, An nộp bài (`DA_NOP`), Bình mới có bản nháp (`NHAP`), Chi chưa có dòng nào. Muốn liệt kê **mọi học sinh** kèm bài đã nộp nếu có: đặt `trang_thai = 'DA_NOP'` trong `ON` cho ra 3 dòng (An có bài, Bình và Chi mang NULL). Đặt cùng điều kiện đó ở `WHERE` thì chỉ còn dòng của An, vì dòng của Bình và Chi có `trang_thai` NULL, `NULL = 'DA_NOP'` không đúng nên bị loại.",
         "Với LEFT JOIN, điều kiện lọc bảng phải đặt ở `ON` hay `WHERE` cho kết quả khác nhau. Thử với khoản vay `LIVE`: `customer c LEFT JOIN loan l ON l.customer_id = c.customer_id AND l.status = 'LIVE'` vẫn ra 40 dòng (đủ 40 khách, khách không có vay LIVE mang cột `l` toàn NULL). Chuyển `l.status = 'LIVE'` xuống `WHERE` thì chỉ còn 12 dòng. Lý do: `WHERE` chạy **sau** khi nối xong. Dòng của khách không có vay LIVE có `l.status` là NULL, `NULL = 'LIVE'` không đúng, nên `WHERE` loại dòng đó, và LEFT JOIN thành ra giống INNER JOIN.",
         "Từ đó có quy tắc: điều kiện làm bảng phải \"thu hẹp\" mà vẫn muốn giữ bảng trái thì để ở `ON`. Điều kiện lọc kết quả cuối (kể cả `IS NULL` của anti-join) thì để ở `WHERE`. Kết hợp cả hai: khách **không có** khoản vay đang LIVE là `LEFT JOIN ... ON ... AND l.status = 'LIVE' WHERE l.ld_id IS NULL`, cho 28 khách (40 trừ 12 khách có vay LIVE).",
           ],
           trap: {
-            title: "Điều kiện của bảng phải đặt ở WHERE sẽ biến LEFT JOIN thành INNER JOIN",
-            text: "Với khoản vay `LIVE`, đặt `l.status = 'LIVE'` trong `ON` vẫn giữ 40 khách, đặt trong `WHERE` chỉ còn 12 dòng vì khách chưa vay có `status` NULL nên bị loại. Điều kiện làm bảng phải thu hẹp mà vẫn giữ bảng trái thì để ở `ON`.",
+            title: "Điều kiện thường trên bảng phải, đặt ở WHERE, làm mất các dòng chưa có cặp",
+            text: "Với khoản vay `LIVE`, đặt `l.status = 'LIVE'` trong `ON` vẫn giữ 40 khách, đặt trong `WHERE` chỉ còn 12 dòng vì khách chưa vay có `status` NULL nên bị loại, và LEFT JOIN thành ra giống INNER JOIN. Điều kiện làm bảng phải thu hẹp mà vẫn giữ bảng trái thì để ở `ON`. Ngoại lệ là `WHERE l.ld_id IS NULL` (anti-join): nó cố ý giữ đúng các dòng không có cặp.",
           },
           sql: [
             {
@@ -238,6 +239,13 @@ export const sqlJoin: Lesson = {
               starter: "SELECT c.customer_id, c.short_name\nFROM customer c\n\nORDER BY c.customer_id;",
               solution: "SELECT c.customer_id, c.short_name FROM customer c LEFT JOIN account a ON a.customer_id = c.customer_id AND a.category_id = 6001 WHERE a.account_id IS NULL ORDER BY c.customer_id",
               hint: "LEFT JOIN account, đưa category_id = 6001 vào ON, rồi WHERE a.account_id IS NULL.",
+              ordered: true,
+            },
+            {
+              prompt: "Chạy ví dụ ba học sinh ở trên (dựng bằng `VALUES`): liệt kê mọi học sinh kèm `id` bài đã nộp (`trang_thai = 'DA_NOP'`) nếu có, xếp theo `ten`. Kết quả đúng 3 dòng: An có id 1, Bình và Chi có id NULL. Đặt điều kiện trạng thái ở đúng chỗ.",
+              starter: "WITH hs(ten) AS (VALUES ('An'), ('Binh'), ('Chi')),\n     nop(id, ten, trang_thai) AS (VALUES (1, 'An', 'DA_NOP'), (2, 'Binh', 'NHAP'))\nSELECT h.ten, n.id\nFROM hs h\nLEFT JOIN nop n ON n.ten = h.ten ____\nORDER BY h.ten;",
+              solution: "WITH hs(ten) AS (VALUES ('An'), ('Binh'), ('Chi')), nop(id, ten, trang_thai) AS (VALUES (1, 'An', 'DA_NOP'), (2, 'Binh', 'NHAP')) SELECT h.ten, n.id FROM hs h LEFT JOIN nop n ON n.ten = h.ten AND n.trang_thai = 'DA_NOP' ORDER BY h.ten",
+              hint: "Chỗ trống nằm ngay sau điều kiện nối, nên thêm AND n.trang_thai = 'DA_NOP' vào ON.",
               ordered: true,
             },
           ],

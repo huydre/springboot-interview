@@ -166,12 +166,13 @@ export const sqlSubquery: Lesson = {
           id: "not-in-null",
           title: "Bẫy NOT IN với NULL",
           intro: [
-            "Vì sao cần `NOT EXISTS` khi đã có `NOT IN`? Vì `NOT IN` hỏng khi danh sách con có NULL. Viết ra từng phép so: `x NOT IN (a, NULL)` nghĩa là `x <> a AND x <> NULL`. Mà `x <> NULL` luôn là UNKNOWN (không biết), nên cả biểu thức không bao giờ TRUE, và `WHERE` không giữ dòng nào. Ví dụ: ba khách DORMANT có số điện thoại 0903295121, NULL (khách 100021) và 0917913624. `mobile NOT IN (SELECT mobile ... DORMANT)` ra **0** dòng.",
+            "Ví dụ nhỏ tính tay: `5 NOT IN (5, NULL)` là FALSE (5 có trong danh sách), còn `7 NOT IN (5, NULL)` là UNKNOWN (không biết 7 có bằng NULL hay không). Không có kết quả nào là TRUE.",
+            "Vì sao cần `NOT EXISTS` khi đã có `NOT IN`? Vì `NOT IN` hỏng khi danh sách con có NULL. Viết ra từng phép so: `x NOT IN (a, NULL)` nghĩa là `x <> a AND x <> NULL`. Mà `x <> NULL` luôn là UNKNOWN (không biết), nên biểu thức chỉ có thể là FALSE (khi x bằng a) hoặc UNKNOWN, không bao giờ TRUE, và `WHERE` không giữ dòng nào. Ví dụ: ba khách DORMANT có số điện thoại 0903295121, NULL (khách 100021) và 0917913624. `mobile NOT IN (SELECT mobile ... DORMANT)` ra **0** dòng.",
             "Hai cách sửa cho hai kết quả khác nhau. Lọc NULL trong danh sách con, `NOT IN (SELECT mobile ... WHERE ... AND mobile IS NOT NULL)`, ra **32** khách. `NOT EXISTS (... d.mobile = c.mobile)` ra **38** khách. Chênh 38 - 32 = 6 chính là 6 khách mà **chính `mobile` của họ** là NULL: với `NOT IN`, `NULL NOT IN (...)` vẫn là UNKNOWN nên họ bị loại; với `NOT EXISTS`, `d.mobile = NULL` không khớp dòng nào, nên \"không tồn tại\" là TRUE và họ được giữ. Bài tập bên dưới viết lại bằng `NOT EXISTS`.",
           ],
           trap: {
             title: "NOT IN gặp NULL trong danh sách con thì ra 0 dòng",
-            text: "`x NOT IN (a, NULL)` chứa `x <> NULL` luôn là UNKNOWN nên không bao giờ đúng. Với `customer.mobile NOT IN (SELECT mobile ... WHERE customer_status = 'DORMANT')`, vì khách 100021 có `mobile` NULL nên ra 0 dòng. `NOT EXISTS` ra 38 khách. Hãy ưu tiên `NOT EXISTS`.",
+            text: "`x NOT IN (a, NULL)` chứa `x <> NULL` luôn là UNKNOWN: giá trị đã có trong danh sách cho FALSE, giá trị chưa có cho UNKNOWN, nên không bao giờ TRUE. Với `customer.mobile NOT IN (SELECT mobile ... WHERE customer_status = 'DORMANT')`, vì khách 100021 có `mobile` NULL nên ra 0 dòng. `NOT EXISTS` ra 38 khách. Hãy ưu tiên `NOT EXISTS`.",
           },
           board: {
             title: "NOT IN gặp NULL thì ra 0 dòng",
@@ -225,6 +226,13 @@ export const sqlSubquery: Lesson = {
               starter: "SELECT customer_id, short_name\nFROM customer\nWHERE mobile NOT IN (SELECT mobile FROM customer WHERE customer_status = 'DORMANT')\nORDER BY customer_id;",
               solution: "SELECT c.customer_id, c.short_name FROM customer c WHERE NOT EXISTS (SELECT 1 FROM customer d WHERE d.customer_status = 'DORMANT' AND d.mobile = c.mobile) ORDER BY c.customer_id",
               hint: "Đặt alias c cho bảng ngoài, d cho bảng trong. Dòng có mobile NULL so với gì cũng không khớp nên không bị loại.",
+              ordered: true,
+            },
+            {
+              prompt: "Chạy ví dụ nhỏ (dựng bằng `VALUES`): bảng `t` có x = 5, 7, 8; danh sách `bad` có 5 và NULL. Câu mẫu dùng `NOT IN` ra 0 dòng. Viết lại bằng `NOT EXISTS` để ra 7 và 8 (5 bị loại vì có trong danh sách). Xếp theo `x`.",
+              starter: "WITH t(x) AS (VALUES (5), (7), (8)),\n     bad(v) AS (VALUES (5), (NULL::int))\nSELECT x FROM t\nWHERE x NOT IN (SELECT v FROM bad)\nORDER BY x;",
+              solution: "WITH t(x) AS (VALUES (5), (7), (8)), bad(v) AS (VALUES (5), (NULL::int)) SELECT x FROM t WHERE NOT EXISTS (SELECT 1 FROM bad WHERE bad.v = t.x) ORDER BY x",
+              hint: "NOT EXISTS (SELECT 1 FROM bad WHERE bad.v = t.x): dòng NULL của bad không bao giờ bằng t.x nên không cản ai.",
               ordered: true,
             },
           ],
@@ -336,10 +344,10 @@ export const sqlSubquery: Lesson = {
       ],
       sql: [
         {
-          prompt: "Tính trung bình của tổng số dư mỗi khách (gom `account` theo `customer_id` rồi lấy `avg` trên các tổng). Điền alias cho bảng dẫn xuất (nên luôn có). Kết quả có 1 dòng, khoảng 433.555.732.",
-          starter: "SELECT avg(t)\nFROM (\n  SELECT customer_id, sum(working_balance) AS t\n  FROM account\n  GROUP BY customer_id\n) ____;",
-          solution: "SELECT avg(t) FROM (SELECT customer_id, sum(working_balance) AS t FROM account GROUP BY customer_id) x",
-          hint: "Alias là một tên bất kỳ, ví dụ x, đặt ngay sau dấu ngoặc đóng.",
+          prompt: "Tính trung bình của tổng số dư mỗi khách (gom `account` theo `customer_id` rồi lấy `avg` trên các tổng). Câu ngoài đã gọi cột bằng `x.t`, nên hãy đặt cho bảng dẫn xuất đúng alias `x` (nên luôn có alias). Kết quả có 1 dòng, khoảng 433.555.732.",
+          starter: "SELECT avg(x.t)\nFROM (\n  SELECT customer_id, sum(working_balance) AS t\n  FROM account\n  GROUP BY customer_id\n) ____;",
+          solution: "SELECT avg(x.t) FROM (SELECT customer_id, sum(working_balance) AS t FROM account GROUP BY customer_id) x",
+          hint: "Alias đặt ngay sau dấu ngoặc đóng của bảng dẫn xuất, và phải trùng tên với phần trước dấu chấm trong x.t.",
         },
         {
           prompt: "Hiện tên chi nhánh (`name` của `company`) và số tài khoản của chi nhánh đó (cột `so_tk`), bằng cách nối bảng `company` với một bảng dẫn xuất đếm tài khoản theo `company_id`. Xếp theo `company_id`. Kết quả có 5 dòng.",
@@ -471,7 +479,7 @@ export const sqlSubquery: Lesson = {
   ],
   cards: [
     { q: "Subquery vô hướng khác subquery danh sách thế nào?", a: "Vô hướng trả một dòng một cột, dùng được như một con số. Danh sách trả nhiều dòng một cột, dùng với `IN`." },
-    { q: "Vì sao `NOT IN` nguy hiểm?", a: "Nếu danh sách con có NULL thì mọi so sánh thành UNKNOWN và kết quả rỗng. Dùng `NOT EXISTS` hoặc lọc `IS NOT NULL`." },
+    { q: "Vì sao `NOT IN` nguy hiểm?", a: "Nếu danh sách con có NULL thì giá trị đã có trong danh sách cho FALSE, giá trị chưa có cho UNKNOWN, nên không dòng nào TRUE và kết quả rỗng. Dùng `NOT EXISTS` hoặc lọc `IS NOT NULL`." },
     { q: "`IN` và `EXISTS` khác `JOIN` ở điểm nào?", a: "Chúng chỉ lọc, không nhân dòng và không lấy được cột của bảng trong. JOIN lấy được cột nhưng có thể nhân dòng." },
     { q: "Subquery tương quan là gì?", a: "Subquery nhắc tới cột của câu ngoài, nên về ý nghĩa nó được tính lại cho mỗi dòng ngoài." },
     { q: "Bảng dẫn xuất dùng khi nào?", a: "Khi cần kết quả đã gom nhóm làm nguyên liệu cho bước sau, ví dụ avg của các sum. Phải có alias để chạy được ở mọi hệ." },

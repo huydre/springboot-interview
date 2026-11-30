@@ -1,8 +1,21 @@
 import timeline from "../timelines/sql-dml.json";
 import type { Lesson, Scene } from "../types";
+import type { SqlExerciseEx } from "../../lib/sql-grader";
 
 // SQL course, lesson 11. Every statement and number below was run on PostgreSQL (PGlite) against the fictional T24-style dataset in data/sql/t24-bank.sql.
 // Video not rendered yet: scenes stay empty until publish; scene ids below equal the section ids.
+const SHOW_03 = "SELECT account_id, working_balance FROM account WHERE account_id = '1000000003'";
+
+// Compares every result table of the script (balance inside the block, then after the cancel), which the SqlExercise type cannot express, so it is a typed constant.
+const txnCancel: SqlExerciseEx = {
+  prompt: "Bạn trừ nhầm tiền của tài khoản `1000000003` (số dư 75.666.000) và muốn **huỷ**, không để thay đổi nào được ghi. Script đã có hai lệnh `SELECT`: lệnh thứ nhất xem số dư ngay trong khối, khi đã trừ (phải thấy 70.666.000); lệnh thứ hai xem lại sau khi bạn kết thúc khối. Thay chỗ trống bằng lệnh huỷ để bảng kết quả thứ hai trở về 75.666.000.",
+  starter: "BEGIN;\nUPDATE account SET working_balance = working_balance - 5000000\nWHERE account_id = '1000000003';\n" + SHOW_03 + ";\n____;\n" + SHOW_03 + ";",
+  solution: "BEGIN; UPDATE account SET working_balance = working_balance - 5000000 WHERE account_id = '1000000003'; " + SHOW_03 + "; ROLLBACK; " + SHOW_03,
+  verify: "SELECT account_id, working_balance FROM account WHERE account_id IN ('1000000003', '1000000011') ORDER BY account_id",
+  compareAll: true,
+  hint: "Một trong hai lệnh kết thúc transaction: một lệnh chốt, một lệnh huỷ. Sau lệnh huỷ, bảng thứ hai phải quay về 75.666.000.",
+};
+
 export const sqlDml: Lesson = {
   slug: "sql-dml",
   crumb: "INSERT UPDATE DELETE",
@@ -421,6 +434,7 @@ export const sqlDml: Lesson = {
         "- **BEGIN**: mở khối. Mọi lệnh sau đó chỉ tồn tại trong khối, người khác chưa thấy.",
         "- **COMMIT**: chốt cả khối, mọi thay đổi được ghi vĩnh viễn cùng lúc.",
         "- **ROLLBACK**: huỷ cả khối, mọi thay đổi từ `BEGIN` biến mất như chưa từng xảy ra.",
+        "Ví dụ nhỏ cho `ROLLBACK`: số dư là 100. Trong khối `BEGIN` bạn trừ 10 và `SELECT` ngay trong khối thấy 90. Chạy `ROLLBACK` rồi `SELECT` lại thì thấy 100, như chưa từng trừ. Nếu thay `ROLLBACK` bằng `COMMIT` thì `SELECT` lại vẫn thấy 90. Bài thực hành đầu tiên bên dưới chấm đúng chuỗi này, nên đọc cả hai bảng kết quả.",
         "Chuyển khoản trong transaction: `BEGIN`, trừ, cộng, `COMMIT`. Sau đó số dư là 70.666.000 và 56.000.000, tổng vẫn 126.666.000.",
         "Hãy thử trong widget dưới đây. Chọn nơi xảy ra sự cố, chọn có hay không có transaction, và nhìn tổng hai tài khoản sau lần chạy thật. Không có transaction mà sự cố rơi vào giữa hai lệnh thì mất đúng 5.000.000. Có transaction thì kết quả luôn là một trong hai: chuyển xong cả hai bước, hoặc không có gì thay đổi.",
       ],
@@ -431,13 +445,7 @@ export const sqlDml: Lesson = {
         explain: "Không có transaction, lệnh trừ đã ghi ngay khi chạy xong, còn lệnh cộng chưa bao giờ chạy. Tổng tụt đúng 5.000.000, còn 121.666.000. Có transaction thì tổng luôn là 126.666.000.",
       },
       sql: [
-        {
-          prompt: "Bạn trừ nhầm tiền của tài khoản `1000000003` và muốn **huỷ**, không để thay đổi nào được ghi. Thay chỗ trống bằng lệnh phù hợp, để số dư của hai tài khoản vẫn là 75.666.000 và 51.000.000.",
-          starter: "BEGIN;\nUPDATE account SET working_balance = working_balance - 5000000\nWHERE account_id = '1000000003';\n____;",
-          solution: "BEGIN; UPDATE account SET working_balance = working_balance - 5000000 WHERE account_id = '1000000003'; ROLLBACK",
-          verify: "SELECT account_id, working_balance FROM account WHERE account_id IN ('1000000003', '1000000011') ORDER BY account_id",
-          hint: "Một trong hai lệnh kết thúc transaction: một lệnh chốt, một lệnh huỷ.",
-        },
+        txnCancel,
         {
           prompt: "Hoàn thiện chuyển khoản 5.000.000 từ `1000000003` sang `1000000011`: thêm lệnh `UPDATE` cộng tiền cho tài khoản nhận, rồi kết thúc transaction bằng lệnh chốt thay đổi.",
           starter: "BEGIN;\nUPDATE account SET working_balance = working_balance - 5000000\nWHERE account_id = '1000000003';\n-- cộng tiền cho tài khoản nhận\n____;\n____;",

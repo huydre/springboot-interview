@@ -48,6 +48,7 @@ for (const f of files) {
       try {
         const db = await fresh();
         let rows;
+        if (ex.setup) await db.exec(ex.setup); // exercises that start from deliberately wrong data
         if (ex.verify) {
           await db.exec(ex.solution);
           rows = lastRows(await db.exec(ex.verify));

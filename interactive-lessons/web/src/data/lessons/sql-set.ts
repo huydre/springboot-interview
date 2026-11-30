@@ -85,7 +85,7 @@ export const sqlSet: Lesson = {
       id: "union-practice",
       trap: {
         title: "UNION trong báo cáo tiền âm thầm nuốt dòng",
-        text: "123 lệnh `DONE`, lấy hai phía (tài khoản, số tiền) nối lại rồi `sum(amount)`: `UNION ALL` ra 246 dòng và 1.638.023.242, còn `UNION` chỉ còn 176 dòng và 1.297.015.371. Hai lệnh khác nhau mà cùng tài khoản, cùng số tiền bị coi là một dòng trùng và mất, không có lỗi nào. Khi đếm hay cộng tiền, dùng `UNION ALL`; nếu thật sự phải bỏ trùng, thêm cột định danh như `ft_id` để hai lệnh khác nhau không bị gộp (thêm `ft_id` thì `UNION` cũng ra đúng 1.638.023.242).",
+        text: "94 lệnh `DONE` bằng VND (không cộng lẫn lệnh USD), lấy hai phía (tài khoản, số tiền) nối lại rồi `sum(amount)`: `UNION ALL` ra 188 dòng và 1.638.000.000, còn `UNION` chỉ còn 139 dòng và 1.297.000.000. Hai lệnh khác nhau mà cùng tài khoản, cùng số tiền bị coi là một dòng trùng và mất, không có lỗi nào. Khi đếm hay cộng tiền, dùng `UNION ALL`; nếu thật sự phải bỏ trùng, thêm cột định danh như `ft_id` để hai lệnh khác nhau không bị gộp (thêm `ft_id` thì `UNION` cũng ra đúng 188 dòng và 1.638.000.000).",
       },
       title: "Phần 2: Khi nào cần bỏ trùng, khi nào phải giữ",
       scene: "union-practice",
@@ -293,7 +293,8 @@ export const sqlSet: Lesson = {
       title: "Phần 6: So với JOIN và anti-join tương đương",
       scene: "set-vs-join",
       intro: [
-        "Nhiều câu hỏi làm được cả bằng phép tập hợp lẫn bằng JOIN. `INTERSECT` tương đương một **INNER JOIN** rồi `DISTINCT`, còn `EXCEPT` tương đương một **anti-join**: `LEFT JOIN ... WHERE bảng_phải.cột IS NULL` (bài JOIN đã dạy), cũng cần `DISTINCT` nếu muốn mỗi khách một lần.",
+        "Nhiều câu hỏi làm được cả bằng phép tập hợp lẫn bằng JOIN. Khi cột so sánh **không có NULL**, `INTERSECT` giống một **INNER JOIN** rồi `DISTINCT`, còn `EXCEPT` giống một **anti-join**: `LEFT JOIN ... WHERE bảng_phải.cột IS NULL` (bài JOIN đã dạy), cũng cần `DISTINCT` nếu muốn mỗi khách một lần.",
+        "**Giới hạn khi cột có NULL.** Phép tập hợp coi hai NULL là cùng một giá trị, còn `JOIN ... ON a.x = b.x` dùng phép `=`, mà `NULL = NULL` không đúng. Ví dụ tính tay: danh sách A là `1, NULL`, danh sách B cũng là `1, NULL`. `A INTERSECT B` ra hai dòng (`1` và `NULL`), còn `A JOIN B ON A.x = B.x` chỉ ghép được `1`. Muốn JOIN giữ cả cặp NULL, viết `ON a.x IS NOT DISTINCT FROM b.x`. Với `customer_id` (khoá, không NULL) hai cách giống nhau, nên các bài dưới không gặp chuyện này.",
         "Khi nào chọn gì? `INTERSECT`/`EXCEPT` ngắn, đọc như ngôn ngữ thường, nhưng chỉ so sánh **cả dòng** và chỉ trả các cột bạn chọn. JOIN linh hoạt hơn: lấy thêm cột của bảng kia (tên khách, số tiền vay...) trong cùng câu lệnh. Cần thêm thông tin thì dùng JOIN, chỉ cần danh sách khoá thì phép tập hợp gọn hơn.",
       ],
       sql: [
@@ -311,10 +312,17 @@ export const sqlSet: Lesson = {
           hint: "Khách không có khoản vay thì các cột của l là NULL. Dùng IS NULL, không dùng = NULL.",
           ordered: true,
         },
+        {
+          prompt: "Chạy ví dụ NULL ở trên (dựng bằng `VALUES`): hai danh sách `a` và `b` đều gồm `1` và `NULL`. Viết `INTERSECT` ra hai dòng (1 và NULL), xếp theo `x` (NULL đứng cuối khi tăng dần). Rồi thử đổi sang `JOIN ... ON a.x = b.x` để thấy NULL mất.",
+          starter: "WITH a(x) AS (VALUES (1), (NULL::int)),\n     b(x) AS (VALUES (1), (NULL::int))\nSELECT x FROM a\n____\nSELECT x FROM b\nORDER BY x;",
+          solution: "WITH a(x) AS (VALUES (1), (NULL::int)), b(x) AS (VALUES (1), (NULL::int)) SELECT x FROM a INTERSECT SELECT x FROM b ORDER BY x",
+          hint: "Phép tập hợp giữ phần chung của hai danh sách.",
+          ordered: true,
+        },
       ],
       takeaway: {
         lines: [
-          "Chỉ cần danh sách khoá thì `INTERSECT`/`EXCEPT` gọn hơn. Cần thêm cột của bảng kia thì dùng JOIN, và tự thêm `DISTINCT` nếu đếm theo khách.",
+          "Chỉ cần danh sách khoá thì `INTERSECT`/`EXCEPT` gọn hơn. Cần thêm cột của bảng kia thì dùng JOIN, và tự thêm `DISTINCT` nếu đếm theo khách. Cột có thể NULL thì hai cách không còn giống nhau: phép tập hợp coi hai NULL là một, `=` thì không.",
         ],
       },
       quiz: {

@@ -383,10 +383,11 @@ export const sqlErd: Lesson = {
           id: "normal-2nf",
           title: "2NF: phụ thuộc cả khoá, không chỉ một phần",
           intro: [
-            "2NF chỉ đáng lo khi khoá chính gồm **nhiều cột**.",
+            "2NF chỉ đáng lo khi **khoá ứng viên** (tập cột xác định duy nhất một dòng, kể cả khoá chính) gồm **nhiều cột**. Quy tắc: mỗi cột thường phải phụ thuộc vào **cả** khoá ứng viên, không chỉ một phần của nó.",
             "**Bảng sai**: bảng đồng sở hữu `account_holder(account_id, customer_id, customer_name)` với khoá chính `(account_id, customer_id)`.",
             "**Vì sao sai**: `customer_name` chỉ phụ thuộc `customer_id`, tức **một phần** của khoá; biết `customer_id` đã đủ suy ra tên, không cần `account_id`. Hệ quả: khách đứng tên 3 tài khoản thì tên bị lưu 3 lần, đổi tên mà sót một dòng là lệch.",
             "**Bảng đã sửa**: bỏ `customer_name` khỏi `account_holder`, chỉ giữ `(account_id, customer_id)` và những cột cần cả cặp (như vai trò đứng tên). Tên khách để ở bảng `customer`, nơi khoá chính chính là `customer_id`. Phép thử: với mỗi cột thường, hỏi \"chỉ cần một phần của khoá có suy ra được cột này không?\". Có là vi phạm 2NF.",
+            "Ví dụ khoá thay thế: `scores(id PK, student_id, course_id, student_name, score)` có `id` làm khoá chính, nhưng cặp `(student_id, course_id)` cũng là duy nhất (mỗi học sinh một điểm cho mỗi môn), tức là một khoá ứng viên. `student_name` chỉ cần `student_id`, một phần của khoá ứng viên đó, nên vẫn vi phạm 2NF dù khoá chính chỉ có một cột. Chỉ nhìn khoá chính sẽ bỏ sót lỗi này.",
           ],
         },
         {

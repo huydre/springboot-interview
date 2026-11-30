@@ -417,10 +417,10 @@ export const sqlOptimize: Lesson = {
             ],
           },
           quiz: {
-            question: "`WHERE a = 1 AND c > 10 ORDER BY b LIMIT 20`. Index nào bỏ được `Sort`?",
+            question: "`WHERE a = 1 AND c > 10 ORDER BY b LIMIT 20`. Index nào khoanh vùng theo `a` trước, rồi trong vùng đó đã xếp sẵn theo `b` để không cần `Sort`?",
             options: ["`(a, b, c)`", "`(a, c, b)`", "`(c, a, b)`", "`(b, a, c)`"],
             answer: 0,
-            explain: "`a` so bằng đứng đầu, `b` để sắp ở giữa, `c` khoảng ở cuối. `(a, c, b)` đặt khoảng trước cột sắp nên vẫn Sort.",
+            explain: "`(a, b, c)`: `a` đứng đầu nên index nhảy thẳng tới vùng `a = 1`, trong vùng đó các entry xếp theo `b` nên đọc ra đúng thứ tự cần, còn `c > 10` là điều kiện kiểm tra ở cột cuối. `(a, c, b)` cũng bắt đầu bằng `a` nhưng trong vùng đó entry xếp theo `c` trước, nên thứ tự `b` bị vỡ và vẫn `Sort`. `(c, a, b)` bắt đầu bằng cột khoảng. `(b, a, c)` đọc ra theo `b` nhưng phải đi qua mọi giá trị `b` rồi mới lọc `a`, không khoanh vùng theo `a` trước. Câu hỏi này nói về khả năng của index, không hứa planner luôn chọn nó: với bảng nhỏ hoặc ước lượng khác, planner vẫn có thể bỏ index (hãy kiểm bằng `EXPLAIN` trên câu thật).",
           },
         },
         {
@@ -753,9 +753,9 @@ export const sqlOptimize: Lesson = {
         {
           prompt: "Bảng thật `account` chỉ có 85 dòng. Tạo index `idx_account_customer_id` trên `customer_id`, rồi xem kế hoạch `EXPLAIN (COSTS OFF)` (bỏ phần chi phí cho gọn) tìm `customer_id = 100002`. Index có mà vẫn `Seq Scan`.",
           starter: "CREATE INDEX idx_account_customer_id ON account (customer_id);\n\nEXPLAIN (COSTS OFF) SELECT * FROM account WHERE customer_id = 100002;",
-          solution: "CREATE INDEX idx_account_customer_id ON account (customer_id)",
-          verify: "EXPLAIN (COSTS OFF) SELECT * FROM account WHERE customer_id = 100002",
-          hint: "Chạy nguyên câu gốc rồi bấm Chạy: bài chấm kế hoạch sau khi tạo index.",
+          solution: "CREATE INDEX idx_account_customer_id ON account (customer_id); EXPLAIN (COSTS OFF) SELECT * FROM account WHERE customer_id = 100002",
+          verify: "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'account' AND indexname = 'idx_account_customer_id'",
+          hint: "Chạy nguyên câu gốc: bài chấm cả việc index đã được tạo lẫn kế hoạch EXPLAIN mà lệnh của bạn trả về.",
         },
       ],
       quiz: {
@@ -946,11 +946,11 @@ export const sqlOptimize: Lesson = {
               hint: "Giá trị là force_generic_plan.",
             },
             {
-              prompt: "Cùng bảng và index. Viết lại truy vấn thành khoảng với hai tham số, `account_id >= $1 AND account_id < $2`, và xem kế hoạch ở chế độ generic: lần này index dùng được dù chưa biết giá trị.",
-              starter: `${SETUP}\n\nCREATE INDEX idx_scratch_account_id ON scratch_entry (account_id);\n\nDEALLOCATE ALL;\nPREPARE r(text, text) AS SELECT count(*) FROM scratch_entry WHERE account_id >= $1 AND account_id < $2;\n\nSET plan_cache_mode = force_generic_plan;\nEXPLAIN EXECUTE r('AC0000012', '____');\nRESET plan_cache_mode;`,
+              prompt: "Cùng bảng và index. Viết lại truy vấn thành khoảng với hai tham số: điền điều kiện cận trên `account_id < $2` vào chỗ trống (cận dưới `account_id >= $1` đã có), rồi xem kế hoạch ở chế độ generic: lần này index dùng được dù chưa biết giá trị.",
+              starter: `${SETUP}\n\nCREATE INDEX idx_scratch_account_id ON scratch_entry (account_id);\n\nDEALLOCATE ALL;\nPREPARE r(text, text) AS SELECT count(*) FROM scratch_entry WHERE account_id >= $1 AND ____;\n\nSET plan_cache_mode = force_generic_plan;\nEXPLAIN EXECUTE r('AC0000012', 'AC0000013');\nRESET plan_cache_mode;`,
               solution: `${SETUP}\n\nCREATE INDEX idx_scratch_account_id ON scratch_entry (account_id);\n\nDEALLOCATE ALL;\nPREPARE r(text, text) AS SELECT count(*) FROM scratch_entry WHERE account_id >= $1 AND account_id < $2;\n\nSET plan_cache_mode = force_generic_plan;\nEXPLAIN EXECUTE r('AC0000012', 'AC0000013');\nRESET plan_cache_mode;`,
               ordered: true,
-              hint: "Cận trên là 'AC0000013', ký tự sau '2' trong tiền tố.",
+              hint: "Chỗ trống là điều kiện cận trên: so account_id với tham số thứ hai bằng `<`.",
             },
           ],
           takeaway: {

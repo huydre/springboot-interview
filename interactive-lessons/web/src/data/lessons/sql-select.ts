@@ -1,8 +1,19 @@
 import timeline from "../timelines/sql-select.json";
 import type { Lesson, Scene } from "../types";
+import type { SqlExerciseEx } from "../../lib/sql-grader";
 
 // SQL course, lesson 3. Every query and every number quoted in the text was run on PostgreSQL (PGlite) against data/sql/t24-bank.sql.
 // Video not rendered yet: scenes stay empty until publish; scene ids below equal the section ids.
+// The alias names are the whole point of this task, so the column names are compared too (the SqlExercise type has no flag for that).
+const aliasWithSpaces: SqlExerciseEx = {
+  prompt: "Đặt alias có dấu cách: `ld_id` thành \"Mã khoản vay\" và `principal` thành \"Số tiền vay\" (nhớ nháy kép), xem 4 khoản vay đầu sắp theo `ld_id`.",
+  starter: "SELECT ld_id AS ____, principal AS ____\nFROM loan\nORDER BY ld_id\nLIMIT 4;",
+  solution: "SELECT ld_id AS \"Mã khoản vay\", principal AS \"Số tiền vay\" FROM loan ORDER BY ld_id LIMIT 4",
+  hint: "Viết alias dạng \"Mã khoản vay\", có nháy kép ở hai đầu.",
+  ordered: true,
+  checkNames: true,
+};
+
 export const sqlSelect: Lesson = {
   slug: "sql-select",
   crumb: "SELECT cơ bản",
@@ -87,7 +98,7 @@ export const sqlSelect: Lesson = {
       board: {
         title: "Thứ tự chạy thật của câu lệnh",
         highlight: "chạy thật",
-        chips: ["Viết SELECT trước, nhưng chạy sau FROM", "Bước chạy sau SELECT mới thấy alias"],
+        chips: ["Viết SELECT trước, nhưng chạy sau FROM", "ORDER BY dùng được alias, WHERE và LIMIT thì không"],
         cards: [
           {
             title: "Alias và ORDER BY",
@@ -97,7 +108,7 @@ export const sqlSelect: Lesson = {
               ok: ["ORDER BY chạy sau", "dùng được so_du"],
               bad: ["Bước chạy trước (WHERE)", "chưa thấy so_du"],
             },
-            notes: ["Alias chỉ sinh ra ở bước `SELECT`. `DISTINCT`, `ORDER BY`, `LIMIT` chạy sau nên thấy nó; `FROM` và `WHERE` chạy trước nên chưa thấy."],
+            notes: ["Alias chỉ sinh ra ở bước `SELECT`. Trong PostgreSQL, `ORDER BY` dùng được tên cột kết quả này. `WHERE` chạy trước nên chưa thấy nó, và `LIMIT` chỉ nhận một số, không dùng được tên cột nào. Đã chạy: `SELECT working_balance AS p FROM account ORDER BY p LIMIT 3` hợp lệ, còn `ORDER BY p LIMIT p` báo `column \"p\" does not exist`."],
             code: `SELECT account_id, working_balance AS so_du
       FROM account
       ORDER BY so_du DESC
@@ -157,7 +168,7 @@ export const sqlSelect: Lesson = {
       ],
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
-        lines: ["`FROM` → `SELECT` → `DISTINCT` → `ORDER BY` → `LIMIT`. Bước nào chạy sau `SELECT` thì mới thấy alias."],
+        lines: ["`FROM` → `SELECT` → `DISTINCT` → `ORDER BY` → `LIMIT`. Trong PostgreSQL, `ORDER BY` dùng được alias của `SELECT`, còn `WHERE` và `LIMIT` thì không."],
       },
       sql: [
         {
@@ -183,7 +194,7 @@ export const sqlSelect: Lesson = {
           "Vì alias là tên thật của cột trong bảng gốc nên ở đâu cũng dùng được",
         ],
         answer: 0,
-        explain: "Alias chỉ sinh ra ở bước SELECT. Những bước chạy sau (DISTINCT, ORDER BY, LIMIT) thấy nó, những bước chạy trước (FROM, WHERE) thì chưa. Alias không phải tên cột thật và không đổi bảng gốc.",
+        explain: "Alias chỉ sinh ra ở bước SELECT, nên ORDER BY (chạy sau) dùng được tên đó. Những bước chạy trước (FROM, WHERE) thì chưa thấy nó, và LIMIT chỉ nhận một số nên cũng không dùng tên cột. Alias không phải tên cột thật và không đổi bảng gốc.",
       },
     },
     {
@@ -207,13 +218,7 @@ export const sqlSelect: Lesson = {
           solution: "SELECT full_name AS ho_ten, city AS thanh_pho FROM customer ORDER BY customer_id LIMIT 4",
           ordered: true,
         },
-        {
-          prompt: "Đặt alias có dấu cách: `ld_id` thành \"Mã khoản vay\" và `principal` thành \"Số tiền vay\" (nhớ nháy kép), xem 4 khoản vay đầu sắp theo `ld_id`.",
-          starter: "SELECT ld_id AS ____, principal AS ____\nFROM loan\nORDER BY ld_id\nLIMIT 4;",
-          solution: "SELECT ld_id AS \"Mã khoản vay\", principal AS \"Số tiền vay\" FROM loan ORDER BY ld_id LIMIT 4",
-          hint: "Viết alias dạng \"Mã khoản vay\", có nháy kép ở hai đầu.",
-          ordered: true,
-        },
+        aliasWithSpaces,
         {
           prompt: "Câu này chạy được nhưng chỉ ra **một** cột tên `full_name` chứa các mã số, vì quên dấu phẩy. Sửa lại để ra hai cột `customer_id` và `full_name`.",
           starter: "SELECT customer_id full_name\nFROM customer\nORDER BY customer_id\nLIMIT 3;",

@@ -1,6 +1,5 @@
 import { useState } from "react";
-import type { SqlExercise } from "../data/types";
-import { formatCell, resetDb, runSql, sameResult, type SqlResult } from "../lib/sql-engine";
+import { formatCell, gradeExercise, resetGradeDb, type SqlExerciseEx, type SqlResult } from "../lib/sql-engine";
 import { RichText } from "./rich-text";
 import { Code } from "./code-block";
 
@@ -37,37 +36,12 @@ function ResultTable({ res }: { res: SqlResult }) {
   );
 }
 
-/** Replays the learner's statements and the solution on a fresh dataset and compares what `verify` selects afterwards. */
-async function checkWithVerify(ex: SqlExercise, sql: string): Promise<SqlResult[]> {
-  await resetDb();
-  await runSql(sql);
-  const mine = await runSql(ex.verify as string);
-  await resetDb();
-  await runSql(ex.solution);
-  const expected = await runSql(ex.verify as string);
-  await resetDb();
-  await runSql(sql); // leave the data as the learner's statements made it
-  return [mine, expected];
-}
-
-const WRITES = /\b(insert|update|delete|create|drop|alter|truncate)\b/i;
-
-/** For exercises without `verify` whose statements change data: each side runs on a fresh dataset, so the solution never sees the learner's changes (or the other way round). */
-async function checkOnFreshData(ex: SqlExercise, sql: string): Promise<SqlResult[]> {
-  await resetDb();
-  const mine = await runSql(sql);
-  await resetDb();
-  const expected = await runSql(ex.solution);
-  await resetDb();
-  await runSql(sql); // leave the data as the learner's statements made it
-  return [mine, expected];
-}
-
 /** A SQL editor on the T24 bank dataset: tasks with a starter query, run with Ctrl/Cmd+Enter, auto-checked against the model solution. */
-export function SqlLab({ exercises }: { exercises: SqlExercise[] }) {
+export function SqlLab({ exercises }: { exercises: SqlExerciseEx[] }) {
   const [idx, setIdx] = useState(0);
   const [texts, setTexts] = useState<string[]>(() => exercises.map((e) => e.starter));
   const [result, setResult] = useState<SqlResult | null>(null);
+  const [state, setState] = useState<SqlResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<Verdict>(null);
   const [busy, setBusy] = useState(false);
@@ -79,6 +53,7 @@ export function SqlLab({ exercises }: { exercises: SqlExercise[] }) {
   const pick = (i: number) => {
     setIdx(i);
     setResult(null);
+    setState(null);
     setError(null);
     setVerdict(null);
     setShowHint(false);
@@ -90,30 +65,11 @@ export function SqlLab({ exercises }: { exercises: SqlExercise[] }) {
     setError(null);
     setVerdict(null);
     try {
-      let mine: SqlResult;
-      let expected: SqlResult | null = null;
-      if (ex.verify) {
-        const [a, b] = await checkWithVerify(ex, sql);
-        mine = a;
-        expected = b;
-      } else if (WRITES.test(sql) || WRITES.test(ex.solution)) {
-        const [a, b] = await checkOnFreshData(ex, sql);
-        mine = a;
-        expected = b;
-      } else {
-        mine = await runSql(sql);
-        expected = await runSql(ex.solution);
-      }
-      setResult(mine);
-      if (sameResult(mine, expected, !!ex.ordered)) setVerdict({ kind: "right" });
-      else {
-        const why = mine.fields.length !== expected.fields.length
-          ? `Kết quả của bạn có ${mine.fields.length} cột, đáp án có ${expected.fields.length} cột.`
-          : mine.rows.length !== expected.rows.length
-            ? `Kết quả của bạn có ${mine.rows.length} dòng, đáp án có ${expected.rows.length} dòng.`
-            : "Số dòng và số cột đúng, nhưng giá trị hoặc thứ tự dòng chưa khớp đáp án.";
-        setVerdict({ kind: "wrong", why });
-      }
+      // Learner and model solution each run from the same starting data (the exercise's setup applied) on a database no widget uses.
+      const g = await gradeExercise(ex, sql);
+      setResult(g.mine.out);
+      setState(g.mine.state);
+      setVerdict(g.ok ? { kind: "right" } : { kind: "wrong", why: g.why });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -123,8 +79,13 @@ export function SqlLab({ exercises }: { exercises: SqlExercise[] }) {
 
   const reset = async () => {
     setBusy(true);
-    await resetDb();
+    try {
+      await resetGradeDb();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
     setResult(null);
+    setState(null);
     setVerdict(null);
     setError(null);
     setBusy(false);
@@ -138,6 +99,12 @@ export function SqlLab({ exercises }: { exercises: SqlExercise[] }) {
         </div>
       )}
       <p className="sql-prompt"><RichText text={ex.prompt} /></p>
+      {ex.setup && (
+        <>
+          <p className="muted sql-meta">Dữ liệu đề bài được chuẩn bị sẵn bằng đoạn lệnh dưới đây trước mỗi lần chạy (bạn không cần viết lại):</p>
+          <Code>{ex.setup}</Code>
+        </>
+      )}
       <textarea
         className="sql-editor"
         spellCheck={false}
@@ -166,9 +133,22 @@ export function SqlLab({ exercises }: { exercises: SqlExercise[] }) {
       {showHint && ex.hint && <p className="note"><RichText text={ex.hint} /></p>}
       {showSolution && <Code>{ex.solution}</Code>}
       {error && <div className="result bad"><span>Lỗi SQL</span><small>{error}</small></div>}
-      {verdict?.kind === "right" && <div className="result good">Đúng rồi<small>Kết quả khớp với đáp án mẫu.</small></div>}
+      {verdict?.kind === "right" && <div className="result good">Đúng rồi<small>Kết quả khớp với đáp án mẫu trên bộ dữ liệu T24 này.</small></div>}
       {verdict?.kind === "wrong" && <div className="result warn">Chưa khớp<small>{verdict.why} Xem gợi ý hoặc đáp án nếu cần.</small></div>}
-      {result && <ResultTable res={result} />}
+      {result && ex.compareAll && result.sets.length > 1
+        ? result.sets.map((set, i) => (
+            <div key={i}>
+              <p className="muted sql-meta">Bảng kết quả thứ {i + 1}:</p>
+              <ResultTable res={{ ...result, fields: set.fields, rows: set.rows }} />
+            </div>
+          ))
+        : result && <ResultTable res={result} />}
+      {state && (
+        <>
+          <p className="muted sql-meta">Dữ liệu sau khi chạy lệnh của bạn (truy vấn kiểm tra):</p>
+          <ResultTable res={state} />
+        </>
+      )}
     </div>
   );
 }
