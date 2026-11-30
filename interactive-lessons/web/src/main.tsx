@@ -1,3 +1,5 @@
+// Must stay first: swaps the per-account storage namespace before any module reads it.
+import { scopeReloading } from "./lib/storage-scope";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
@@ -17,6 +19,7 @@ addEventListener("load", () => setTimeout(() => sessionStorage.removeItem("inter
 
 // ?bai=<lesson> opens a lesson, ?luyen=<mode> the practice area, ?khoa=<program> opens that program's roadmap, anything else opens the course picker.
 // Each page is its own chunk, so the picker and roadmap do not download every widget.
+if (!scopeReloading) {
 const params = new URLSearchParams(location.search);
 const page = params.has("bai") ? import("./App") : params.has("luyen") ? import("./practice-page") : params.has("ho-so") ? import("./profile-page") : params.has("khoa") ? import("./roadmap-page") : import("./catalog-page");
 
@@ -33,3 +36,4 @@ page.then(({ default: Page }) => {
     </StrictMode>,
   );
 });
+}

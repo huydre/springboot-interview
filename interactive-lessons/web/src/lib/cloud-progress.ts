@@ -1,7 +1,16 @@
 import { lessons } from "../data/course";
 import { LAST_KEY, quizKey } from "../progress";
 import { supabase } from "./supabase";
+import { ownsActiveScope } from "./storage-scope";
 import { recordStudyDay, saveStudyDays, studyDays } from "./streak";
+
+/** Signed-in user id, but only when localStorage currently holds that account's data (never mirror another scope's progress). */
+async function activeUserId(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user.id ?? null;
+  return id && ownsActiveScope(id) ? id : null;
+}
 
 type Saved = Record<string, boolean>;
 const readLocal = (slug: string): Saved => {
@@ -10,31 +19,29 @@ const readLocal = (slug: string): Saved => {
 
 /** Mirror one answered section to the account (no-op when signed out). */
 export async function pushSection(slug: string, sectionId: string, solved: boolean) {
-  if (!supabase) return;
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) return;
-  await supabase.from("lesson_progress").upsert({ user_id: data.session.user.id, lesson_slug: slug, section_id: sectionId, solved, updated_at: new Date().toISOString() });
+  const uid = await activeUserId();
+  if (!supabase || !uid) return;
+  await supabase.from("lesson_progress").upsert({ user_id: uid, lesson_slug: slug, section_id: sectionId, solved, updated_at: new Date().toISOString() });
 }
 
 /** Remember the lesson opened last, so "Học tiếp" follows the learner to other devices. */
 export async function pushLastLesson(slug: string) {
-  if (!supabase) return;
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) return;
-  await supabase.from("user_state").upsert({ user_id: data.session.user.id, last_lesson: slug, updated_at: new Date().toISOString() });
+  const uid = await activeUserId();
+  if (!supabase || !uid) return;
+  await supabase.from("user_state").upsert({ user_id: uid, last_lesson: slug, updated_at: new Date().toISOString() });
 }
 
 /** Mark today as studied; when it is a new day and the learner is signed in, store the day list on the account. */
 export async function markStudyDay() {
-  if (!recordStudyDay() || !supabase) return;
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) return;
-  await supabase.from("user_state").upsert({ user_id: data.session.user.id, study_days: studyDays(), updated_at: new Date().toISOString() });
+  if (!recordStudyDay()) return;
+  const uid = await activeUserId();
+  if (!supabase || !uid) return;
+  await supabase.from("user_state").upsert({ user_id: uid, study_days: studyDays(), updated_at: new Date().toISOString() });
 }
 
-/** After sign-in: merge account progress into localStorage (a solved section is never un-solved) and upload anything only this device knows. Returns true when local data changed. */
+/** After sign-in (localStorage already holds only this account's data): pull the account's progress, merge it into localStorage (a solved section is never un-solved) and upload anything only this device knows. Returns true when local data changed. */
 export async function syncProgress(userId: string): Promise<boolean> {
-  if (!supabase) return false;
+  if (!supabase || !ownsActiveScope(userId)) return false;
   const [{ data: rows, error }, { data: state }] = await Promise.all([
     supabase.from("lesson_progress").select("lesson_slug, section_id, solved").eq("user_id", userId),
     supabase.from("user_state").select("last_lesson, study_days").eq("user_id", userId).maybeSingle(),
