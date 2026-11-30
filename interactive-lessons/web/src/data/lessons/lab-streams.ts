@@ -112,7 +112,7 @@ export const labStreams: Lesson = {
         "- **Q17**: Tên người lương cao nhất mỗi phòng. `groupingBy(dept, maxBy(...))` cho value kiểu `Optional<Employee>`, nên bọc nó lại: `collectingAndThen(maxBy(...), opt -> opt.map(Employee::name).orElse(\"N/A\"))`. Tức là `collectingAndThen` bọc ngoài `maxBy`, và hàm thứ hai của nó bóc Optional. Output: `{FINANCE=Do Mai, HR=Bui Khanh, IT=Nguyen Chi, MARKETING=Le Mai, SALES=Tran Hoa}`.",
         "- **Q18**: Lương thấp nhất và cao nhất trong **một** lần duyệt. API: `teeing(minBy(...), maxBy(...), (min, max) -> ...)`. `teeing` (Java 12) là collector chạy hai collector khác trên cùng một lần duyệt rồi gộp hai kết quả bằng hàm thứ ba. Output: `min=12,max=49`.",
         "- **Q19**: Phòng có lương trung bình cao nhất. API: `groupingBy(averagingInt)` rồi `entrySet().stream().max(comparingByValue())`. Output: `IT`.",
-        "- **Q20**: Mỗi phòng có bao nhiêu người lương cao hơn trung bình **của phòng mình**. Cần **hai lần duyệt**: lần 1 tính map phòng sang trung bình, lần 2 lọc từng người so với trung bình phòng của họ. Không gộp được thành một lần, vì lúc đang duyệt thì trung bình của phòng chưa tính xong. Output: `{FINANCE=6, HR=3, IT=8, MARKETING=4, SALES=6}`.",
+        "- **Q20**: Mỗi phòng có bao nhiêu người lương cao hơn trung bình **của phòng mình**. Cần **hai lần duyệt**: lần 1 tính map phòng sang trung bình, lần 2 lọc từng người so với trung bình phòng của họ. Cách này duyệt danh sách hai lần: tính lương trung bình từng phòng trước, rồi đếm người có lương cao hơn mức đó. Ví dụ phòng A có lương 20, 30, 40: trung bình 30, chỉ một người vượt. Có thể dồn về một lần đọc nguồn bằng cách gom lương từng phòng vào bộ nhớ rồi tính, nhưng khi đó vẫn là hai bước xử lý dữ liệu. Output: `{FINANCE=6, HR=3, IT=8, MARKETING=4, SALES=6}`.",
         "Đoán trước những lỗi hay gặp ở widget bên dưới. Bốn câu phỏng vấn: lương cao thứ 2 và bẫy, bẫy của `toMap`, top N mỗi nhóm, `groupingBy` với `maxBy` trả về gì.",
       ],
       widget: "lab2-trap",
@@ -137,6 +137,22 @@ export const labStreams: Lesson = {
       intro: ["Lời giải ở `labs/java-labs/lab2-stream-queries/`. Viết lại Q16 và Q20 lần thứ hai trong 5 phút, không nhìn lời giải."],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 2",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Loại bài: chạy mã Java thật. Widget \"Viết sai thì ra gì\" là bảng mô phỏng lỗi, không chạy mã của bạn.",
+            "Mã nguồn: `labs/java-labs/lab2-stream-queries/StreamQueriesLab.java` (50 nhân viên, 20 truy vấn, có bộ chấm so chuỗi output).",
+            "Môi trường: JDK 21, không cần Maven hay Docker.",
+            "Seed: 50 `Employee` cố định nằm trong file, nên kết quả luôn giống nhau giữa các lần chạy.",
+            "Mục tiêu: viết 20 truy vấn Stream, mỗi câu khớp output mong đợi của bộ chấm.",
+            "Điểm tự kiểm trước khi mở lời giải: dòng cuối in `Result: 20/20 passed`; bạn giải thích được vì sao Q08 cần `distinct()` và Q16 cần tiêu chí phụ theo id.",
+            "Chạy: `cd labs/java-labs/lab2-stream-queries` rồi `java StreamQueriesLab.java`. Bản lời giải đã chạy trên JDK 21: `Result: 20/20 passed`.",
+            "Khi lỗi: `Duplicate key` nghĩa là `toMap` hai tham số gặp key trùng, thêm hàm merge; câu nào `FAIL` thì so chuỗi bạn in với chuỗi mong đợi, thường sai thứ tự hoặc thiếu tiêu chí phụ.",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:

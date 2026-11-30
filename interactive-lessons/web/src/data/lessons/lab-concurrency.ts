@@ -94,6 +94,22 @@ export const labConcurrency: Lesson = {
       intro: ["Ghi vào nhật ký: con số thật bạn đo được, chỗ đoán sai (ví dụ tưởng AtomicInteger luôn nhanh hơn), và nơi dự án thật đang gọi nhiều API tuần tự."],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 3",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Loại bài: chạy mã Java thật. Widget `race-runs` và `jstack-read` là minh hoạ kết quả đã đo, không chạy mã của bạn.",
+            "Mã nguồn: `labs/java-labs/lab3-concurrency/` gồm `RaceConditionLab`, `DeadlockLab`, `CompletableFutureLab`.",
+            "Môi trường: JDK 21 và lệnh `jstack` (đi kèm JDK). Không cần Maven hay Docker.",
+            "Seed: không có.",
+            "Mục tiêu: thấy `count++` sai, sửa bằng ba cách; tạo deadlock rồi đọc jstack; chạy song song có timeout và fallback.",
+            "Điểm tự kiểm trước khi mở lời giải: `count++` ra số nhỏ hơn 1.000.000 và khác nhau mỗi lần; ba cách sửa đều ra 1.000.000; jstack có dòng `Found one Java-level deadlock`; song song nhanh hơn tuần tự.",
+            "Chạy: `cd labs/java-labs/lab3-concurrency`, `java DeadlockLab.java --hold` rồi ở terminal khác `jstack <pid>`. Đã chạy trên JDK 21: `DeadlockLab` 2 PASS, `CompletableFutureLab` 5 PASS, không FAIL. Thời gian của `RaceConditionLab` phụ thuộc máy, chỉ so sánh tương đối.",
+            "Khi lỗi: không thấy deadlock trong jstack thì bạn quên cờ `--hold` hoặc jstack chạy sau 60 giây; `jstack` báo không tìm thấy process thì lấy lại pid bằng `jps`.",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:

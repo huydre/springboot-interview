@@ -75,7 +75,7 @@ export const labCollections: Lesson = {
       scene: "equals",
       intro: [
         "`BrokenUser` override `equals` theo email nhưng không `hashCode`: add 2 object cùng email vào `HashSet` thì `equals` true, hashCode khác, **size 2**, `contains(bản mới)` false.",
-        "Vì sao: `HashSet` chọn bucket bằng `hashCode` **trước**, rồi chỉ gọi `equals` với các phần tử trong cùng bucket. Không override `hashCode` thì mỗi object có hash riêng, hai object rơi vào hai bucket khác nhau và **không bao giờ được so bằng `equals`**.",
+        "Vì sao: `HashSet` chọn bucket bằng `hashCode` **trước**, rồi chỉ gọi `equals` với các phần tử trong cùng bucket. Hai object bằng nhau theo `equals` thì bắt buộc phải có cùng `hashCode`. Không override `hashCode` thì `Object.hashCode()` mặc định thường cho hai giá trị khác nhau với hai object khác nhau, nên chúng thường rơi vào hai bucket khác nhau và không được so bằng `equals`. Ví dụ: hai thẻ cùng mã khách hàng phải vào cùng một ngăn theo mã khách, chứ không theo số seri của từng thẻ.",
         "Sửa bằng `FixedUser` với `Objects.hash(email)` (cùng tập field với equals) hoặc `record UserRecord(String email)`: size 1, contains true. Output `Result: 3 passed, 0 failed`. Ở dự án hay gặp khi DTO làm key của Map hoặc phần tử Set.",
       ],
       takeaway: {
@@ -146,6 +146,22 @@ export const labCollections: Lesson = {
       intro: ["Đánh dấu từng mục khi bạn thật sự làm xong trên máy của mình."],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 1",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Loại bài: chạy mã Java thật trên máy bạn. Widget \"Đoán trước khi chạy\" chỉ là phần đoán, không chạy mã của bạn.",
+            "Mã nguồn: `labs/java-labs/lab1-collections/` gồm `LruCacheLab`, `EqualsHashCodeLab`, `ConcurrentModificationLab`, `MutableKeyLab`.",
+            "Môi trường: JDK 21. Không cần Maven, Docker hay thư viện ngoài.",
+            "Seed: không có. Mỗi file tự dựng dữ liệu nhỏ bên trong.",
+            "Mục tiêu: tự viết rồi chạy, thấy từng lỗi xảy ra, rồi sửa. Lời giải trong thư mục trên chỉ mở sau khi bạn đã tự thử.",
+            "Điểm tự kiểm trước khi mở lời giải: file của bạn in `PASS` cho 5 kiểm tra LRU; `size=2` ở bản thiếu `hashCode`; `ConcurrentModificationException` ở bản for-each xoá phần tử; `get` trả `null` sau khi đổi field của key.",
+            "Chạy: `cd labs/java-labs/lab1-collections` rồi `java LruCacheLab.java`. Bản lời giải đã chạy trên JDK 21: LRU 5 PASS, EqualsHashCode 3 PASS, ConcurrentModification 5 PASS, MutableKey 2 PASS, không có FAIL.",
+            "Khi lỗi: `java -version` phải là 21; chạy trong thư mục chứa file; lỗi `class file version` hoặc cú pháp `record` nghĩa là đang dùng JDK cũ.",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:

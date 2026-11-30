@@ -55,13 +55,15 @@ export const labJpaPerf: Lesson = {
       scene: "locking",
       intro: [
         "Phần 1 là chuyện đọc nhiều câu. Phần này là chuyện ghi đồng thời: hai người cùng mua một sản phẩm.",
-        "Thêm `@Version` vào `Product`. Test không `@Transactional`: 2 thread, mỗi thread một `TransactionTemplate`, cùng đọc stock 10, chờ nhau bằng `CyclicBarrier` (điểm hẹn: thread nào tới trước phải đứng chờ đủ số thread mới cùng đi tiếp), rồi trừ 1. Bên thua: `ObjectOptimisticLockingFailureException`, cause `StaleObjectStateException`, stock **9**.",
+        "Ba test nằm trong `labs/order-service/src/test/java/com/shop/orderservice/lab6/OptimisticLockTest.java`, cùng chạy trên PostgreSQL Testcontainers, không `@Transactional`, mỗi thread một `TransactionTemplate`. Seed trước mỗi test: xoá orders và products, tạo Keyboard 100.00 với stock 10. Các test dùng `CyclicBarrier` (điểm hẹn: thread nào tới trước phải đứng chờ đủ số thread mới cùng đi tiếp), nhưng **vị trí barrier khác nhau tuỳ ca**.",
+        "**Ca 1, `@Version`** (`secondWriterWithStaleVersionIsRejected`, 2 thread): barrier nằm **trong** transaction, **sau** khi đọc. Cả hai thread phải cùng cầm version 0 rồi mới ghi, nếu không thì không có xung đột nào để thấy. Với 2 thread thì chỉ chiếm 2 connection nên không sợ cạn pool. Bên thua: `ObjectOptimisticLockingFailureException`, cause `StaleObjectStateException`, stock **9**, version 1.",
         "**Stock 9 ở đây là kết quả đúng**, khác với bài Isolation nơi 9 là bug lost update. Ở bài Isolation cả hai bên đều tưởng mình mua được và một lượt bị mất im lặng. Ở đây bên thắng trừ thật, còn bên thua **bị từ chối rõ ràng** bằng exception, không có lượt nào mất trong im lặng; ứng dụng phải retry hoặc báo người dùng.",
-        "`decreaseStockAtomically` chạy `UPDATE ... SET stock = stock - ? WHERE id = ? AND stock >= ?`. DB khoá dòng khi UPDATE, thread thứ hai phải chờ, rồi kiểm tra lại điều kiện trên giá trị mới nhất trước khi trừ. Đã đo: 2 thread ra **8**, cả hai thành công; 20 thread mua khi còn 10 thì đúng 10 thành công, stock **0**, không âm.",
+        "**Ca 2 và 3, UPDATE nguyên tử** (`atomicUpdateLetsBothBuyersSucceed` 2 thread, `atomicUpdateNeverOversells` 20 thread): barrier nằm **trước** khi mở transaction, tức khi chưa mượn connection nào. `decreaseStockAtomically` chạy `UPDATE ... SET stock = stock - ? WHERE id = ? AND stock >= ?`. DB khoá dòng khi UPDATE, thread thứ hai phải chờ, rồi kiểm tra lại điều kiện trên giá trị mới nhất trước khi trừ. Đã chạy lại: 2 thread ra **8**, cả hai thành công; 20 thread mua khi còn 10 thì đúng 10 thành công, stock **0**, không âm.",
+        "Giới hạn: 2 thread chỉ chứng minh cả hai cùng thành công một lần chạy, không chứng minh mọi lịch chạy; test 20 thread dựa vào pool 10 connection, đổi kích thước pool thì phải xét lại vị trí barrier. Test `@Version` cũng cố ý ép xung đột bằng barrier, ngoài đời xung đột chỉ xảy ra khi hai request trùng nhau.",
       ],
       trap: {
-        title: "Đặt barrier trong transaction thì test treo",
-        text: "Test 20 thread dùng pool 10 connection. Nếu mỗi thread mở transaction (lấy connection) rồi mới chờ ở barrier, 10 thread đầu giữ hết 10 connection và đứng chờ đủ 20 bên, còn 10 thread kia chờ connection không bao giờ được trả: barrier không bao giờ mở, test treo. Phải chờ ở barrier **trước** khi mở transaction.",
+        title: "Test 20 thread mà barrier nằm trong transaction thì treo",
+        text: "Chỉ áp dụng cho ca 20 thread (pool 10 connection). Nếu mỗi thread mở transaction (lấy connection) rồi mới chờ ở barrier, 10 thread đầu giữ hết 10 connection và đứng chờ đủ 20 bên, còn 10 thread kia chờ connection không bao giờ được trả: barrier không bao giờ mở, test treo. Ca `@Version` thì ngược lại: barrier phải ở trong transaction sau khi đọc, và 2 thread là đủ nhỏ để không treo.",
       },
       widget: "stock-race-lab",
       widgetTitle: "Nhiều thread cùng mua",
@@ -69,10 +71,10 @@ export const labJpaPerf: Lesson = {
         lines: ["`@Version`: bên thua bị từ chối bằng exception, phải retry. UPDATE có điều kiện: DB khoá dòng và kiểm tra lại trên giá trị mới nhất, nên mọi bên đều thành công cho tới khi hết hàng, không bao giờ âm."],
       },
       quiz: {
-        question: "Vì sao barrier phải đặt ngoài transaction?",
-        options: ["Cho đẹp code", "Trong transaction thì mỗi thread giữ connection rồi chờ nhau, dễ treo vì cạn pool", "Vì CyclicBarrier không thread-safe", "Không quan trọng"],
+        question: "Test UPDATE nguyên tử với 20 thread và pool 10 connection đặt barrier ở đâu, và vì sao khác test `@Version` 2 thread?",
+        options: ["Cùng chỗ với test `@Version`, trong transaction sau khi đọc", "Trước khi mở transaction để không giữ connection khi chờ; test `@Version` cần chờ sau khi đọc để cả hai cầm cùng version", "Sau khi commit cho an toàn", "Không cần barrier ở cả hai test"],
         answer: 1,
-        explain: "Đúng với cảnh báo về giữ connection lâu.",
+        explain: "Test 20 thread chờ trong transaction thì 10 thread giữ hết connection và đợi nhau mãi nên treo. Test `@Version` cần hai bên cùng đã đọc version 0 trước khi ghi, và 2 thread không làm cạn pool.",
       },
     },
     {
@@ -109,6 +111,22 @@ export const labJpaPerf: Lesson = {
       intro: ["Ghi vào nhật ký ba bảng số liệu (16, 1, 1, 3; stock 9, 8, 0; page 846, 98, 23) và chạy EXPLAIN ANALYZE cho query chậm nhất trong slow log của dự án thật."],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 6",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Phân loại: widget `orders-fetch`, `stock-race-lab`, `explain-states` là mô phỏng số liệu đã đo. Cả ba bài thật là integration test `@SpringBootTest` trên PostgreSQL qua Testcontainers, không có web slice.",
+            "Mã nguồn: `labs/order-service/`: `order/OrderRepository` (JOIN FETCH, `@EntityGraph`), `OrderService.findAll(FetchStrategy)`, `product/Product` (`@Version`), `ProductRepository.decreaseStockAtomically`, `order/Order` (`@Table(indexes = ...)`). Test: `lab6/NPlusOneTest`, `BatchFetchSizeTest`, `OptimisticLockTest`, `OrderIndexExplainTest`.",
+            "Môi trường: JDK 21, `./mvnw`, Docker đang chạy (image `postgres:16-alpine`). Không cần `docker compose` cho test.",
+            "Seed: test tự seed. N+1: 10 đơn, mỗi đơn 3 dòng, 5 sản phẩm. Khoá: Keyboard stock 10. Index: 1 000 khách, 100 000 đơn bằng `generate_series`, rồi `ANALYZE`.",
+            "Mục tiêu: đếm được 16, 1, 1, 3 câu SQL; thấy stock 9 với `@Version`, 8 và 0 với UPDATE nguyên tử; thấy Seq Scan đổi thành Index Scan Backward không còn Sort.",
+            "Điểm tự kiểm trước khi mở lời giải: bạn đoán được NAIVE là 1 + 10 + 5; biết vì sao hai ca khoá đặt barrier khác nhau; chỉ ra được Index Cond và Filter trong plan.",
+            "Chạy: `./mvnw test -Dtest='com.shop.orderservice.lab6.*Test'`. Đã chạy `NPlusOneTest`, `BatchFetchSizeTest`, `OptimisticLockTest`: 16, 1, 1, 3 câu; `@Version` stock 9 version 1; UPDATE nguyên tử stock 8 và 20 thread thành công đúng 10, stock 0. `OrderIndexExplainTest` cần vài phút vì seed 100 000 dòng.",
+            "Khi lỗi: `Could not find a valid Docker environment` thì bật Docker; `OptimisticLockTest` treo thì kiểm tra barrier của ca 20 thread có nằm trước `tx.execute` không; thời gian ms đổi theo máy, so số page và dạng plan chứ không so ms.",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:

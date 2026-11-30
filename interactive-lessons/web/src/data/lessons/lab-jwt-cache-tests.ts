@@ -32,7 +32,7 @@ export const labJwtCacheTests: Lesson = {
         "Thêm `spring-boot-starter-security`, `oauth2-resource-server` (verify JWT, `NimbusJwtEncoder`: class của Spring Security dùng để ký JWT), data-redis, cache, `spring-security-test`. Hai user trong bộ nhớ, BCrypt: `admin` (ADMIN, USER) và `user` (USER). `POST /auth/login` trả `accessToken`, `tokenType`, `expiresIn: 900`; token HS256 có `iss`, `sub`, `iat`, `exp` và claim `roles`.",
         "Luật phân quyền:",
         "- **Công khai**: login, health, `GET /products/**`.",
-        "- **Cần ADMIN**: ghi products và customers.",
+        "- **Cần ADMIN**: ghi products (`POST/PUT/DELETE`), và mọi request tới `/customers/**` (đọc lẫn ghi).",
         "- **Còn lại**: cần token hợp lệ.",
         "Bẫy login sai ra 500: login sai làm Spring ném `BadCredentialsException`. Nếu `@RestControllerAdvice` có handler bắt `Exception.class` chung, nó nuốt luôn lỗi này và trả 500. Cần một handler riêng cho `AuthenticationException`, trả 401.",
         "Profile test đặt `spring.cache.type: none` để test cũ không vỡ: các test viết trước lab này không có Redis chạy, bật cache Redis thì chúng lỗi kết nối.",
@@ -132,6 +132,22 @@ export const labJwtCacheTests: Lesson = {
       ],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 7",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Phân loại: widget `auth-matrix`, `cache-steps`, `test-slices` là mô phỏng. Thật có ba loại test: web slice `@WebMvcTest` (`SecurityRulesWebMvcTest`, `DefaultSliceSecurityWebMvcTest`, không cần Docker); `@DataJpaTest` (`ProductRepositoryDataJpaTest`, PostgreSQL Testcontainers); integration test (`SecuredOrderFlowIntegrationTest` với PostgreSQL, `ProductCacheTest` với PostgreSQL và Redis).",
+            "Mã nguồn: `labs/order-service/`: `security/*` (`SecurityConfig`, `AuthController`, `JwtProperties`), `common/CacheConfig`, `product/ProductService`. Test ở `src/test/java/com/shop/orderservice/lab7/`.",
+            "Môi trường: JDK 21, `./mvnw`. Docker cần cho 3 trong 5 lớp test lab 7 (`ProductRepositoryDataJpaTest`, `SecuredOrderFlowIntegrationTest`, `ProductCacheTest`). Chạy app tay thì dùng `docker compose up -d` và biến `JWT_SECRET` (ít nhất 32 byte; giá trị trong `application.yml` chỉ để dev).",
+            "Seed: tự test seed. Khi chạy app tay thì đăng nhập `admin` / `admin123` hoặc `user` / `user123`, rồi tạo product như README.",
+            "Mục tiêu: thấy đủ 401 và 403 đúng chỗ, cache giảm số SELECT và evict đúng, và hiểu mỗi loại test nạp những gì.",
+            "Điểm tự kiểm trước khi mở lời giải: không token 401; USER tạo product 403; login sai 401 chứ không 500; ba GET một SELECT, sau PUT thì GET chạy lại SELECT; `@WebMvcTest` không `@Import(SecurityConfig.class)` thì `GET /products/1` ra 401.",
+            "Chạy: `./mvnw test -Dtest='com.shop.orderservice.lab7.*Test'`; chỉ test không cần Docker: `./mvnw test -Dtest='SecurityRulesWebMvcTest,DefaultSliceSecurityWebMvcTest'`. Đã chạy cả 5 lớp lab7: 10 test xanh.",
+            "Khi lỗi: `Could not find a valid Docker environment` thì bật Docker; `relation \"products_seq\" does not exist` thì `@DataJpaTest` đang dùng PostgreSQL mà thiếu profile `test` tạo bảng; cache test lỗi kết nối Redis thì kiểm tra `RedisTestcontainersConfig` được import.",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:

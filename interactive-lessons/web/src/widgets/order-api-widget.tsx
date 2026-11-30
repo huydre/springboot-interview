@@ -77,17 +77,26 @@ const REQS: Req[] = [
 export function OrderApiWidget() {
   const [stock, setStock] = useState(10);
   const [last, setLast] = useState<Req | null>(null);
+  /** Not enough Keyboard left: the happy-path order fails the same way the real service does (422, stock unchanged). */
+  const outOfStock = (): Req => ({
+    label: "Đặt 2 Keyboard",
+    http: REQS[0].http,
+    status: 422,
+    body: `{ "title": "Business rule violated", "status": 422,\n  "detail": "Product 1 has only ${stock} in stock, requested 2", "code": "INSUFFICIENT_STOCK" }`,
+    note: "Kho không đủ: transaction rollback, kho giữ nguyên.",
+  });
   const send = (r: Req) => {
+    if (r.stockAfter && stock < 2) { setLast(outOfStock()); return; }
     setLast(r);
-    if (r.stockAfter && stock >= 2) setStock(r.stockAfter(stock));
+    if (r.stockAfter) setStock(r.stockAfter(stock));
   };
   return (
     <div className="widget">
       <div className="seg small">
-        {REQS.map((r) => <button key={r.label} className={last === r ? "on" : ""} onClick={() => send(r)}>{r.label}</button>)}
+        {REQS.map((r) => <button key={r.label} className={last?.label === r.label ? "on" : ""} onClick={() => send(r)}>{r.label}</button>)}
         <button onClick={() => { setStock(10); setLast(null); }}>reset kho</button>
       </div>
-      <p className="muted">Kho Keyboard hiện tại: {stock}{stock < 2 ? " (không đủ cho đơn 2 cái, bản thật sẽ trả 422)" : ""}</p>
+      <p className="muted">Kho Keyboard hiện tại: {stock}{stock < 2 ? " (không đủ cho đơn 2 cái: gửi tiếp sẽ nhận 422)" : ""}</p>
       {last && (
         <>
           <Code>{last.http}</Code>

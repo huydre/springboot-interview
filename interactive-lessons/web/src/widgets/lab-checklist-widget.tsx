@@ -58,7 +58,7 @@ const CHECKLISTS: Record<string, string[]> = {
     "Bật được log SQL và Hibernate statistics; đếm statement bằng getPrepareStatementCount() trong test",
     "Bài 1: NAIVE 16 câu, giải thích được vì sao là 1 + 10 + 5; JOIN_FETCH và ENTITY_GRAPH 1 câu; batch size 50 còn 3 câu",
     "Bài 2: assert đúng ObjectOptimisticLockingFailureException với cause StaleObjectStateException, stock 9",
-    "Bài 2: UPDATE nguyên tử cho stock 8 với 2 thread và 0 với 20 thread; hiểu vì sao barrier phải ở ngoài transaction",
+    "Bài 2: UPDATE nguyên tử cho stock 8 với 2 thread và 0 với 20 thread; hiểu vì sao ca @Version chờ ở barrier bên trong transaction sau khi đọc, còn ca 20 thread UPDATE nguyên tử chờ trước khi mở transaction",
     "Bài 3: seed 100k đơn, đọc được 3 plan, chỉ ra Index Cond vs Filter và node Sort biến mất",
     "./mvnw test xanh toàn bộ",
     "Trả lời to 5 câu phỏng vấn, có số liệu của mình",

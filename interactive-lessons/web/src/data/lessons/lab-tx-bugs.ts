@@ -112,7 +112,7 @@ export const labTxBugs: Lesson = {
       scene: "email",
       intro: [
         "`OrderEmailListener` dùng `@TransactionalEventListener(AFTER_COMMIT)`, `EagerEmailListener` dùng `@EventListener` thường để so sánh. Commit: cả hai gửi. Rollback (`Payment provider timeout for order 6`): AFTER_COMMIT `[]`, còn `@EventListener` đã gửi `[EAGER] Order #6 confirmed` cho **đơn không tồn tại**.",
-        "Bẫy: ghi `NotificationLog` trong AFTER_COMMIT bằng `save()` REQUIRED được **0 dòng**, không cảnh báo, vì listener vẫn thấy `txActive=true` (với tên transaction vẫn là `placeOrder`, tức transaction đã commit) và tham gia đúng EntityManager cũ (cùng số `1650792202`). REQUIRES_NEW mở EntityManager mới và commit thật: 1 dòng.",
+        "Bẫy: ghi `NotificationLog` trong AFTER_COMMIT bằng `save()` REQUIRED được **0 dòng**, không cảnh báo. Trong demo này, listener chạy sau khi đơn đã commit, nên muốn lưu log phải mở transaction mới: `save()` REQUIRED chỉ tham gia lại transaction cũ (đã commit xong, resource chưa gỡ hết) và không có lần commit nào nữa; REQUIRES_NEW mở transaction mới và commit thật: 1 dòng. Ví dụ: sổ bán hàng đã chốt thì phải mở trang sổ mới để ghi biên nhận đến sau.",
       ],
       takeaway: {
         lines: ["Email gửi bằng `@TransactionalEventListener(AFTER_COMMIT)`, vì `@EventListener` thường gửi cả cho đơn đã rollback. Ghi DB trong listener đó thì phải REQUIRES_NEW."],
@@ -123,7 +123,7 @@ export const labTxBugs: Lesson = {
         question: "Trong listener AFTER_COMMIT, isActualTransactionActive() trả gì?",
         options: ["false", "true, tên transaction vẫn là placeOrder: resource chưa unbind", "Ném exception", "null"],
         answer: 1,
-        explain: "Đó là lý do save() REQUIRED tham gia rồi mất.",
+        explain: "Giá trị true không có nghĩa còn một lần commit sắp tới. Transaction đã commit nhưng resource chưa gỡ, nên save() REQUIRED tham gia rồi mất; muốn lưu phải REQUIRES_NEW.",
       },
     },
     {
@@ -140,6 +140,22 @@ export const labTxBugs: Lesson = {
       ],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 5",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Phân loại: widget `tx-bug-board` và `event-phase` là mô phỏng. Cả 5 bài thật là integration test `@SpringBootTest` trên PostgreSQL qua Testcontainers, không phải web slice.",
+            "Mã nguồn: `labs/order-service/`: `lab5/SelfInvocationOrderService`, `CheckoutService`, `AuditedOrderService`, `LoyaltyCheckoutService`, `EagerEmailListener`, `LostWriteListener`, `audit/AuditService`, `notification/OrderEmailListener`. Test ở `src/test/java/com/shop/orderservice/lab5/`.",
+            "Môi trường: JDK 21, `./mvnw`, và Docker đang chạy (Testcontainers kéo `postgres:16-alpine`).",
+            "Seed: không cần làm tay. `Lab5TestBase` xoá và seed lại trước mỗi test: Keyboard 100.00 kho 10, Monitor 50.00 kho 1. Profile `test,lab5`.",
+            "Mục tiêu: với từng bài, thấy bản lỗi cho kết quả sai (kho 8, đơn còn lại sau checked exception, mất audit, `UnexpectedRollbackException`, email cho đơn rollback), rồi bản sửa cho kết quả đúng.",
+            "Điểm tự kiểm trước khi mở lời giải: bài 1 kho 8 và `txActive=false`; bài 2 một đơn cùng một email; bài 3 audit 0 dòng ở bản lỗi; bài 4 message `Transaction silently rolled back because it has been marked as rollback-only`; bài 5 AFTER_COMMIT không gửi khi rollback.",
+            "Chạy: `./mvnw test -Dtest='com.shop.orderservice.lab5.*Test'` Đã chạy: 12 test của 5 lớp lab5 xanh (`SelfInvocationTest` 3, `CheckedExceptionRollbackTest` 2, `AuditRequiresNewTest` 2, `UnexpectedRollbackTest` 2, `TransactionalEventTest` 3).",
+            "Khi lỗi: `Could not find a valid Docker environment` nghĩa là Docker chưa chạy; lần đầu chậm vì tải image; test treo lâu trên máy yếu thì chạy từng lớp bằng `-Dtest=SelfInvocationTest`. Không gắn `@Transactional` vào lớp test, nếu không các lỗi lúc commit sẽ biến mất.",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:

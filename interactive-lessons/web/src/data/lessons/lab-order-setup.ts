@@ -31,12 +31,13 @@ export const labOrderSetup: Lesson = {
       intro: [
         "JDK 21, Docker, Maven wrapper. start.spring.io hiện chỉ tạo Boot 4 nên tự viết `pom.xml` với parent **3.5.16**: web, validation, data-jpa, actuator, aop, postgresql, h2 cho test, testcontainers. Package theo **tính năng** (`common`, `customer`, `product`, `order`, `audit`, `notification`), không theo tầng.",
         "4 entity `Customer`, `Product`, `Order`, `OrderItem`, quan hệ LAZY và `mappedBy`. Id dùng `SEQUENCE` (DDL `create sequence orders_seq start with 1 increment by 50`), không dùng IDENTITY. Lý do: với IDENTITY, Hibernate phải chạy từng câu INSERT ngay lập tức để database trả id về, nên không gom được nhiều INSERT thành một batch, mà Lab 6 cần seed nhiều dữ liệu.",
-        "Controller không trả entity, request và response là record. Dữ liệu ban đầu: Keyboard (giá 100.00, kho 10), Monitor (giá 50.00, kho 1). `POST /orders` đặt 2 Keyboard, chạy trong một transaction, trả `201` kèm `Location: /orders/1`, total 200.00, kho Keyboard từ 10 xuống 8.",
+        "Controller không trả entity, request và response là record. Dữ liệu ban đầu: Keyboard (giá 100.00, kho 10), Monitor (giá 50.00, kho 1). `POST /orders` đặt 2 Keyboard (bạn tự tạo hai sản phẩm này bằng `POST /products` sau khi đăng nhập admin, vì app không có seed sẵn), chạy trong một transaction, trả `201` kèm `Location: /orders/1`, total 200.00, kho Keyboard từ 10 xuống 8.",
         "Thử rollback: đặt 2 Keyboard và 5 Monitor trong một đơn. Dòng Keyboard được trừ trước (trong bộ nhớ), tới Monitor thì thiếu hàng nên ném lỗi, trả **422** `INSUFFICIENT_STOCK`. Đã đo trên PostgreSQL: kho Keyboard **vẫn là 8**, vì cả transaction rollback, kể cả phần đã trừ.",
+        "**Lưu ý về widget bên dưới**: đây là **mô phỏng** trong trình duyệt, không gửi HTTP tới server nào. Nó chỉ cho xem phản hồi mẫu và kho đổi hay không. Ví dụ: kho 1, đặt 2 thì thật sự trả 422 và kho vẫn 1. Bản thật để bạn tự chạy là app trong `labs/order-service/`.",
         "Project tắt **open-in-view** (`spring.jpa.open-in-view: false`). Bật thì Spring giữ session DB mở tới khi ghi xong JSON response, che mất lỗi lazy loading; tắt thì mọi dữ liệu cần dùng phải được load trong service.",
       ],
       widget: "order-api",
-      widgetTitle: "Gửi request tới order-service",
+      widgetTitle: "Mô phỏng: chọn một request mẫu, xem phản hồi và kho",
       takeaway: {
         lines: ["Id `IDENTITY` buộc mỗi INSERT chạy ngay để lấy id, nên không batch được. `SEQUENCE` lấy trước một khối id, nên gom được nhiều INSERT."],
       },
@@ -118,6 +119,22 @@ export const labOrderSetup: Lesson = {
       ],
       widget: "lab-checklist",
       widgetTitle: "Checklist lab 4",
+      parts: [
+        {
+          id: "lab-card",
+          title: "Phiếu chuẩn bị lab",
+          intro: [
+            "Phân loại: widget ở Phần 1 và Phần 3 là mô phỏng. `ApiErrorWebMvcTest` là web slice test (không DB, không Docker). `OrderFlowIntegrationTest` là integration test trên H2. Chạy app thật bằng profile `dev` cần Docker.",
+            "Mã nguồn: `labs/order-service/` (xem `README.md` ở đó). Package `common`, `customer`, `product`, `order`; test ở `order/ApiErrorWebMvcTest` và `OrderFlowIntegrationTest`.",
+            "Môi trường: JDK 21, Maven wrapper có sẵn (`./mvnw`). Docker chỉ cần cho `docker compose up -d` (PostgreSQL 16 cổng 5432, Redis 7 cổng 6379).",
+            "Seed: app không tự seed. Đăng nhập admin (`admin` / `admin123`), rồi `POST /products` tạo Keyboard (giá 100.00, kho 10) và Monitor (giá 50.00, kho 1), `POST /customers` tạo một khách. Các lệnh `curl` mẫu nằm trong README của lab.",
+            "Mục tiêu: `POST /orders` đủ hàng trả 201 và kho giảm; thiếu hàng trả 422 `INSUFFICIENT_STOCK` và kho không đổi; ba body lỗi 400, 404, 422 đúng.",
+            "Điểm tự kiểm trước khi mở lời giải: kho Keyboard vẫn 8 sau đơn 422; `/actuator/health` UP và `/actuator/env` 404; log có `placeOrder took ... ms`.",
+            "Chạy: `docker compose up -d` rồi `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`. Test không cần Docker: `./mvnw test -Dtest='ApiErrorWebMvcTest'`. Đã chạy `ApiErrorWebMvcTest`: 6 test xanh.",
+            "Khi lỗi: cổng 8080 bận thì thêm `-Dspring-boot.run.arguments=--server.port=8088`; cổng 5432 bận thì tắt PostgreSQL khác đang chạy; muốn xoá dữ liệu cũ thì `docker compose down -v`; `401` ở mọi request nghĩa là thiếu header `Authorization: Bearer ...` (repo hiện là bản cuối sau Lab 7 nên mọi lệnh ghi và `/orders` cần token; lấy token bằng `POST /auth/login` như README).",
+          ],
+        },
+      ],
     },
   ],
   modelAnswer:
