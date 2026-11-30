@@ -87,10 +87,10 @@ export const lld1: Lesson = {
               skipped: ["if / else theo loại xe"],
               skippedLabel: "Thay bằng enum",
             },
-            notes: ["Chọn chỗ nhỏ nhất vẫn vừa để dành chỗ lớn."],
+            notes: ["Chọn chỗ nhỏ nhất vẫn vừa để dành chỗ lớn. `findFirst()` chỉ lấy chỗ hợp lệ đầu tiên theo thứ tự danh sách: với `[L1, M1]` và xe cần `MEDIUM` nó trả `L1` (đã chạy), nên phải `min` theo cỡ hoặc sắp danh sách trước. Với `min`, xe cần `MEDIUM` nhận `M1` dù `L1` đứng trước."],
             code: `spots.stream()
         .filter(s -> !taken.contains(s.id()) && s.size().compareTo(v.need) >= 0)
-        .findFirst()`,
+        .min(Comparator.comparing(Spot::size))`,
             takeaway: "Xe chọn chỗ theo kích cỡ, không theo chuỗi",
           },
           {
@@ -129,7 +129,7 @@ long fee(String type, int min) {
           "Enum và Strategy",
           `enum VehicleType { MOTORCYCLE(SMALL), CAR(MEDIUM), TRUCK(LARGE); final Size need; }
 // chọn chỗ nhỏ nhất vẫn vừa
-spots.stream().filter(s -> !taken.contains(s.id()) && s.size().compareTo(v.need) >= 0).findFirst()
+spots.stream().filter(s -> !taken.contains(s.id()) && s.size().compareTo(v.need) >= 0).min(Comparator.comparing(Spot::size))
 interface FeePolicy { long fee(VehicleType v, int minutes); }   // Strategy`,
           [
             ask("Thêm xe điện", ok("Thêm `EV(MEDIUM)` vào enum và một mức giá cho `EV` trong `HourlyFee`. `park()` không đổi. Đã chạy: xe điện vào `M1`, đỗ 90 phút trả `40000` (làm tròn lên 2 giờ × 20000).")),

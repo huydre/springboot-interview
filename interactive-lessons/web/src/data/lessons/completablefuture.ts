@@ -78,7 +78,8 @@ export const completablefuture: Lesson = {
         "Ba cách nối hai bước:",
         "- **`thenApply(fn)`**: biến đổi kết quả bằng hàm thường.",
         "- **`thenCompose(fn)`**: khi bước sau là việc async cần kết quả bước trước.",
-        "- **`thenCombine(other, fn)`**: gộp hai việc độc lập chạy song song. Đo được 300 ms + 500 ms gộp lại hết 517 ms.",
+        "- **`thenCombine(other, fn)`**: chỉ **gộp kết quả** của hai future, không tự khởi chạy việc nào. Hai việc chạy song song vì bạn đã gọi `supplyAsync` cho cả hai **trước** khi gộp. Đo được 300 ms + 500 ms gộp lại hết 517 ms.",
+        "Ví dụ đời thường: gọi hai quán đặt món riêng (hai lần `supplyAsync`), rồi đợi cả hai giao để dọn bàn (`thenCombine`). Nếu bạn chỉ gọi quán thứ hai sau khi quán thứ nhất đã giao, thì dù có `thenCombine` hai việc vẫn nối đuôi nhau.",
         "Vì sao cần `thenCompose`: nếu hàm `loadOrders(user)` trả về `CompletableFuture<Integer>` mà bạn dùng `thenApply`, kết quả có kiểu **`CompletableFuture<CompletableFuture<Integer>>`**: CF lồng trong CF (đã chạy: `nested.join()` ra một `CompletableFuture`, chưa phải số). `thenCompose` làm phẳng thành `CompletableFuture<Integer>` (đã chạy: `flat.join() = 3`).",
         "Bẫy: `thenCompose` cho hai việc độc lập biến chúng thành tuần tự; gọi `join()` (chờ lấy kết quả, Phần 7) giữa chuỗi chặn thread của pool.",
       ],
@@ -123,7 +124,7 @@ export const completablefuture: Lesson = {
               "center": "thenCombine",
               "rulesTitle": "Đã đo",
               "rules": [
-                "Chạy song song",
+                "Cả hai đã submit trước khi gộp",
                 "Gộp lại hết 517 ms"
               ]
             },
@@ -296,4 +297,12 @@ export const completablefuture: Lesson = {
   ],
   modelAnswer:
     "Ở dự án em có màn hình tổng hợp cần dữ liệu từ profile-service và order-service. Em tạo hai CompletableFuture bằng supplyAsync với executor riêng có queue giới hạn, vì không truyền executor thì chạy trên commonPool dùng chung cả JVM, chỉ khoảng số CPU trừ 1 thread. Phần đơn hàng em gắn completeOnTimeout và exceptionally để lỗi hay chậm thì trả danh sách rỗng, rồi thenCombine hai kết quả: thời gian phản hồi bằng service chậm nhất chứ không phải tổng, em đo được 822 ms giảm còn khoảng 500 ms. thenCompose em dùng khi bước sau cần kết quả bước trước. Lỗi trong chuỗi thường bị bọc trong CompletionException nên em xét getCause. Em vẫn đặt read timeout cho HTTP client vì timeout của CompletableFuture không huỷ được lời gọi thật.",
+  cards: [
+    { q: "Bước 2 cần kết quả bước 1 và cũng là việc async. Dùng method nào?", a: "thenCompose: làm phẳng CompletableFuture lồng nhau. thenApply với hàm trả future sẽ ra CompletableFuture<CompletableFuture<T>>." },
+    { q: "Hai việc độc lập cần gộp kết quả. Làm thế nào?", a: "Khởi chạy cả hai trước (hai supplyAsync), rồi thenCombine để gộp. thenCombine không tự chạy việc: nếu chỉ chạy việc 2 sau khi việc 1 xong thì vẫn tuần tự." },
+    { q: "Cần đợi nhiều future và lấy mọi kết quả?", a: "allOf(...) trả CompletableFuture<Void>; sau đó join() từng future (đã xong nên không chặn). Một future lỗi thì allOf lỗi sau khi chờ hết." },
+    { q: "Chỉ cần kết quả của future xong đầu tiên?", a: "anyOf: trả kết quả của cái hoàn thành đầu tiên, kể cả khi đó là lỗi." },
+    { q: "Một bước lỗi nhưng vẫn muốn có giá trị mặc định?", a: "exceptionally(ex -> giá trị thay thế) hoặc handle. Gắn cho từng future để mỗi nhánh có fallback riêng." },
+    { q: "supplyAsync không truyền executor mà task gọi DB hay HTTP chậm. Rủi ro gì?", a: "Mặc định chạy trên ForkJoinPool.commonPool, dùng chung toàn JVM, task chặn làm nghẽn nơi khác. Truyền executor riêng cho việc I/O." },
+  ],
 };

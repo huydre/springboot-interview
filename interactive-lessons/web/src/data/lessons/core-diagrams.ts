@@ -217,13 +217,14 @@ export const coreDiagrams: Lesson = {
         "**Sơ đồ 11: Spring Security với JWT** (chi tiết ở bài Spring Security & JWT).",
         "1. Đăng nhập: `AuthenticationManager` nhờ `UserDetailsService` tải user và so mật khẩu bằng BCrypt (thuật toán băm mật khẩu một chiều, cố ý chậm để khó dò).",
         "2. Đúng thì trả về access token ngắn hạn và refresh token.",
-        "3. Gọi API: request đi qua `FilterChainProxy` (điểm vào của chuỗi filter bảo mật) tới `BearerTokenAuthenticationFilter`, filter này kiểm tra chữ ký và hạn `exp` của token, rồi đọc claims.",
+        "3. Gọi API: request đi qua `FilterChainProxy` (điểm vào của chuỗi filter bảo mật) tới `BearerTokenAuthenticationFilter`. Filter này chỉ **lấy token ra khỏi header** rồi giao cho `AuthenticationManager`; `JwtAuthenticationProvider` nhờ `JwtDecoder` kiểm tra chữ ký, hạn `exp` và các claim cần thiết (như issuer, audience nếu cấu hình), rồi mới đọc claims.",
         "4. Token hợp lệ thì đặt `Authentication` vào `SecurityContextHolder` (lưu trong ThreadLocal).",
         "5. `AuthorizationFilter` (filter kiểm tra quyền truy cập) kiểm tra quyền. **Token sai hoặc hết hạn trả 401; token đúng nhưng thiếu quyền trả 403.**",
         "**Sơ đồ 12: cache-aside** (chi tiết ở bài Redis Cache).",
         "1. Đọc (`@Cacheable`): GET key trong Redis; có (hit) thì trả luôn.",
         "2. Không có (miss) thì SELECT từ database, rồi SET vào Redis kèm TTL cộng một khoảng ngẫu nhiên nhỏ (jitter).",
         "3. Ghi (`@CacheEvict`): UPDATE database trước, rồi **DEL key** thay vì SET giá trị mới.",
+        "Xoá key sau commit giảm dữ liệu cũ, nhưng **không đảm bảo** lần đọc sau luôn có bản mới. Timeline: A đọc giá 10 từ DB (miss); B đổi giá thành 12 và xoá key; A nạp 10 vào cache. Cache giữ 10 cũ cho đến khi hết TTL, dù DB là 12. Vì vậy cần TTL, và nếu bắt buộc chặt hơn thì dùng version hoặc khoá khi nạp lại.",
         "Ba sự cố cache và cách chữa:",
         "- **Penetration**: liên tục hỏi key không tồn tại, cache không bao giờ hit nên mọi request đâm thẳng vào database. Chữa: cache luôn cả kết quả \"không tìm thấy\" (lưu giá trị null hoặc một giá trị đánh dấu) với TTL ngắn, hoặc chặn trước bằng Bloom filter (cấu trúc cho biết nhanh một key chắc chắn không tồn tại).",
         "- **Stampede**: một key rất nóng hết hạn, hàng nghìn request cùng miss và cùng đi load database. Chữa: lock hoặc single-flight, để chỉ một request load lại, các request khác chờ kết quả đó.",
@@ -234,9 +235,9 @@ export const coreDiagrams: Lesson = {
       after: ["Muốn ôn luồng Security + JWT, chọn \"Security + JWT\" ở widget dựng lại sơ đồ ở Phần 1 và Phần 3."],
       quiz: {
         question: "Vì sao ghi theo cache-aside là UPDATE DB rồi DEL key, thay vì SET giá trị mới?",
-        options: ["Vì SET chậm", "Xoá để lần đọc sau tự load bản mới từ DB, tránh hai request ghi xen nhau để lại giá trị cũ trong cache", "Vì Redis không cho SET", "Không có lý do"],
+        options: ["Vì SET chậm", "Xoá để lần đọc sau thường tự nạp bản mới từ DB, và tránh hai request ghi xen nhau để lại giá trị cũ ở cache theo thứ tự ngược", "Vì Redis không cho SET", "Vì xoá key bảo đảm cache không bao giờ cũ"],
         answer: 1,
-        explain: "Nếu SET giá trị mới, hai request ghi xen nhau có thể SET theo thứ tự ngược với thứ tự UPDATE DB, để lại giá trị cũ trong cache tới khi hết TTL. Xoá key thì lần đọc sau luôn load bản mới nhất từ DB. Chi tiết race khi ghi ở bài Redis Cache.",
+        explain: "Nếu SET giá trị mới, hai request ghi xen nhau có thể SET theo thứ tự ngược với thứ tự UPDATE DB, để lại giá trị cũ tới khi hết TTL. Xoá key thì lần đọc sau thường nạp lại từ DB. Nhưng không bảo đảm tuyệt đối: một reader đã đọc bản cũ trước khi writer xoá vẫn có thể nạp bản cũ vào cache sau đó, nên TTL vẫn là lưới an toàn. Chi tiết race ở bài Redis Cache.",
       },
       parts: [
         {

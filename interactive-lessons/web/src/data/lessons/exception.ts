@@ -83,11 +83,12 @@ export const exception: Lesson = {
       parts: [
         {
           id: "checked-lambda",
-          title: "Checked không đi qua được lambda",
+          title: "Checked trong lambda: tùy interface đích",
           scene: "lambda",
           intro: [
+            "Luật gốc: một lambda chỉ được ném checked exception nếu method của interface đích khai báo lỗi tương thích. Ví dụ `Callable<String> task = () -> Files.readString(path);` hợp lệ, vì `Callable.call()` khai báo `throws Exception`. Còn `Function` thì không như vậy, nên `map()` là chỗ hay vấp.",
             "Lambda trong `map()` thật ra là **phần thân của một method**: method `apply` của {{functional-interface|interface}} `Function`. Chữ ký của nó trong JDK là `R apply(T t);`, không có `throws` nào.",
-            "Theo luật ở Phần 1, gọi `Files.readString(p)` (có `throws IOException`) thì phải `catch` hoặc khai báo `throws`. Nhưng bạn **không sửa được chữ ký của `apply`**, nên trong lambda không có chỗ nào để khai báo `throws`. Compiler báo lỗi.",
+            "Theo luật ở Phần 1, gọi `Files.readString(p)` (có `throws IOException`) thì phải `catch` hoặc khai báo `throws`. Với `Function`, bạn **không sửa được chữ ký của `apply`**, nên trong lambda không có chỗ nào để khai báo `throws`. Compiler báo lỗi.",
             "Cách sửa: bắt `IOException` ngay trong lambda rồi bọc vào `UncheckedIOException`. Nó là unchecked nên đi qua `apply` được, và vẫn giữ lỗi gốc trong `getCause()`. Chọn từng cách để xem kết quả thật.",
           ],
           widgetTitle: "Đọc nhiều file bằng stream",

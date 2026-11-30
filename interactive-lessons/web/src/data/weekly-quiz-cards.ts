@@ -6,7 +6,7 @@ export const weeklyCards: { title: string; cards: RecallCard[] }[] = [
   "cards": [
    {
     "q": "`Integer a = 127, b = 127; Integer c = 128, d = 128;` Hai biểu thức `a == b` và `c == d` cho kết quả gì? Vì sao?",
-    "a": "`true` và `false`. Integer cache giữ sẵn các giá trị từ -128 đến 127, nên `a` và `b` trỏ cùng một object. Với 128, autoboxing tạo 2 object khác nhau. Luôn so sánh wrapper bằng `equals()`."
+    "a": "`a == b` luôn `true`: Java bảo đảm cache `Integer` cho -128 đến 127, nên hai biến trỏ cùng một object. `c == d` không được bảo đảm: với cấu hình mặc định thường là `false` (hai object khác nhau), nhưng ngoài khoảng bảo đảm kết quả tùy triển khai và cấu hình (ví dụ `-XX:AutoBoxCacheMax`). Điều chắc chắn: `==` chỉ hỏi có cùng một object không; muốn so số thì dùng `equals()`."
    },
    {
     "q": "Class `User` override `equals` (so theo email) nhưng không override `hashCode`. Thêm 2 user có cùng email vào `HashSet`. Size của set là bao nhiêu?",
@@ -27,7 +27,7 @@ export const weeklyCards: { title: string; cards: RecallCard[] }[] = [
    },
    {
     "q": "Khi nào một bucket của HashMap chuyển thành red-black tree? Khi nào chuyển ngược lại thành list?",
-    "a": "Khi bucket vượt quá 8 node (tức lúc thêm node thứ 9) và capacity của table ≥ 64. Nếu capacity < 64 thì HashMap resize thay vì treeify. Khi bucket giảm còn ≤ 6 node thì chuyển lại thành list."
+    "a": "Khi bucket vượt quá 8 node (tức lúc thêm node thứ 9) và capacity của table ≥ 64. Nếu capacity < 64 thì HashMap resize thay vì treeify. Chuyển ngược về list xảy ra chủ yếu khi resize tách bin cây: mỗi nhóm sau khi tách còn ≤ 6 node thì thành list. Xóa khỏi cây thì OpenJDK xét hình dạng cây, không đếm đúng 6 node."
    },
    {
     "q": "Vì sao capacity của HashMap luôn là luỹ thừa của 2?",
@@ -385,7 +385,7 @@ export const weeklyCards: { title: string; cards: RecallCard[] }[] = [
    },
    {
     "q": "Khi update dữ liệu trong pattern cache-aside, nên update cache hay xoá cache? Vì sao?",
-    "a": "Thường là xoá (evict) sau khi ghi DB. Update cache dễ gây sai lệch khi có nhiều thao tác ghi đồng thời theo thứ tự lệch nhau. Lần đọc sau sẽ load lại dữ liệu mới nhất từ DB."
+    "a": "Thường là xoá (evict) sau khi ghi DB. Update cache dễ gây sai lệch khi có nhiều thao tác ghi đồng thời theo thứ tự lệch nhau. Lần đọc sau thường load lại dữ liệu mới từ DB; vẫn có khe hở nếu một reader đã đọc bản cũ trước khi writer xóa key rồi nạp bản cũ vào cache, nên cần TTL."
    },
    {
     "q": "Kafka đảm bảo thứ tự message ở phạm vi nào? Làm sao để các event của cùng một order luôn đúng thứ tự?",

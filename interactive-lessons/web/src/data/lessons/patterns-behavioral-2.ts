@@ -150,7 +150,10 @@ for (int i = from; i < to; i++) { ... }      // mỗi cấu trúc một kiểu d
     return new Iterator<>() {
       int cur = from;
       public boolean hasNext() { return cur < to; }
-      public Integer next() { return cur++; }
+      public Integer next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        return cur++;
+      }
     };
   }
 }
@@ -158,6 +161,7 @@ for (int i : new Range(1, 5)) sum += i;`,
           [
             ask("Đổi cấu trúc dữ liệu", ok("Chỉ viết lại `iterator()`, nơi dùng không đổi.")),
             ask("Dùng for-each", ok("Dùng được. Đã chạy: `sum 1..4 = 10`.")),
+            ask("Gọi `next()` khi đã hết phần tử", ok("Theo hợp đồng của `Iterator`, `next()` phải ném `NoSuchElementException`. Đã chạy với `Range(1, 2)`: lần đầu trả `1`, lần hai ném `NoSuchElementException`. `for-each` không bao giờ gọi `next()` khi `hasNext()` là false nên không lộ lỗi này; nếu `next()` chỉ `return cur++` thì lần hai sẽ trả `2`, ngoài phạm vi.")),
           ],
           "Nơi dùng chỉ biết `Iterable`, không biết cấu trúc bên trong.",
         ),

@@ -2,7 +2,7 @@ import timeline from "../timelines/lld-2.json";
 import type { Lesson, Scene } from "../types";
 import { ask, bad, ok, way } from "./pattern-kit";
 
-// Every Java snippet and output below was run on JDK 21 (Lld2.java: 16-thread seat race, seat hold with a fake clock, FIFO vs SCAN elevator from floor 4, Connect Four moves and errors).
+// Every Java snippet and output below was run on JDK 21 (Lld2.java: 16-thread seat race, single-state seat hold and confirm by hold id with a fake clock, FIFO vs SCAN elevator from floor 4, Connect Four moves and errors).
 export const lld2: Lesson = {
   slug: "lld-2",
   crumb: "LLD 2: Movie Ticket, Elevator, Connect Four",
@@ -68,21 +68,34 @@ export const lld2: Lesson = {
           "Mỗi thao tác an toàn riêng lẻ, nhưng ghép lại thì không nguyên tử.",
         ),
         way(
-          "Thao tác nguyên tử và giữ chỗ có hạn",
-          `booked.putIfAbsent(seat, user) == null            // kiểm tra và đặt là MỘT bước
+          "Một trạng thái ghế, xác nhận theo mã giữ chỗ",
+          `record State(Status status, String holdId, String user, long expiresAt) {}
+// FREE, HELD(holdId, expiresAt), SOLD(holdId)
 
-holds.compute(seat, (k, cur) ->
-    cur == null || cur.expiresAt() <= now ? new Hold(user, now + ttl) : cur);`,
+seats.compute(seat, (k, cur) -> {                   // giữ chỗ: MỘT thao tác
+    boolean free = cur == null || cur.status() == FREE
+        || (cur.status() == HELD && cur.expiresAt() <= now);
+    return free ? new State(HELD, newHoldId, user, now + ttl) : cur;
+});
+seats.compute(seat, (k, cur) -> {                   // xác nhận: cùng holdId và còn hạn
+    if (cur != null && holdId.equals(cur.holdId())) {
+        if (cur.status() == SOLD) return cur;       // gọi lặp: không đổi gì
+        if (cur.status() == HELD && cur.expiresAt() > now) return new State(SOLD, holdId, cur.user(), 0);
+    }
+    return cur;
+});`,
           [
-            ask("16 người cùng đặt ghế A1", ok("Đã chạy: đúng **1** người mua được.")),
-            ask("Người giữ chỗ bỏ đi", ok("Đã chạy hai lần riêng (hạn 5 phút = 300s, u1 luôn giữ lúc 0s, u2 thử lúc 100s và bị từ chối). Lần (a): u1 xác nhận lúc 200s thì được. Lần (b): u1 bỏ đi không xác nhận; lúc 301s hold đã hết hạn nên u1 xác nhận thất bại, và u2 giữ được ghế.")),
+            ask("16 người cùng giữ ghế A1", ok("Đã chạy trên JDK 21: đúng **1** người giữ được (`winners = 1`).")),
+            ask("A giữ, hết hạn, B giữ, A xác nhận muộn", ok("Đã chạy với đồng hồ giả: t=0 A giữ nhận `H1`; t=100 B giữ bị từ chối (`null`); t=301 hold H1 đã hết hạn nên B giữ nhận `H2`; t=302 A xác nhận `H1` bị `REJECTED`; t=303 B xác nhận `H2` thành `SOLD`.")),
+            ask("B bấm xác nhận hai lần", ok("Đã chạy: lần hai ra `ALREADY_SOLD`, trạng thái vẫn `SOLD` với `holdId=H2`, không bán lại. 16 thread cùng xác nhận một hold: `{SOLD=1, ALREADY_SOLD=15}`.")),
           ],
-          "Kiểm tra và đặt gộp thành một thao tác nguyên tử, hạn giữ chỗ tự giải phóng ghế.",
+          "Giữ và bán là hai bước của cùng một ghế, nên chỉ có một chỗ chứa trạng thái và mọi chuyển trạng thái đều atomic.",
         ),
       ],
       after: [
         "Hai method của `Map` làm việc này. `putIfAbsent(seat, user)`: đặt nếu chưa có, và trả `null` khi chính lời gọi này vừa đặt được (nên `== null` nghĩa là \"tôi giành được ghế\"); nếu đã có người thì trả về tên người đó. `compute(seat, f)` chạy hàm `f` trên giá trị hiện tại rồi lưu kết quả, và với `ConcurrentHashMap` cả việc đọc, tính, ghi diễn ra như một bước: không thread nào chen vào giữa.",
-        "Đọc lambda của `compute` bằng lời: nếu chưa ai giữ ghế (`cur == null`) hoặc lượt giữ cũ đã hết hạn (`cur.expiresAt() <= now`) thì tạo lượt giữ mới cho `user`, ngược lại giữ nguyên lượt giữ hiện tại.",
+        "Đừng tách giữ chỗ và bán thành hai map riêng (`holds` và `booked`). Mỗi lời gọi atomic **riêng của nó**, nhưng \"giữ rồi bán\" là hai thao tác, không có gì bảo đảm bạn xác nhận đúng lượt giữ của mình: lượt giữ cũ có thể đã hết hạn và người khác đã giữ lại. Cách đúng là **một trạng thái cho mỗi ghế**, và chuyển trạng thái chỉ khi mã giữ chỗ khớp.",
+        "Đọc lambda giữ chỗ bằng lời: nếu ghế trống (`FREE`, chưa có dòng, hoặc `HELD` nhưng đã hết hạn) thì tạo lượt giữ mới với mã mới, ngược lại giữ nguyên. Lambda xác nhận: chỉ chuyển sang `SOLD` nếu `holdId` khớp và lượt giữ còn hạn, trong cùng một thao tác nguyên tử; nếu ghế đã `SOLD` bởi chính `holdId` đó thì không đổi gì (xác nhận lặp vô hại).",
         "Khi có database và nhiều server, cùng ý tưởng đó có ba dạng, học ở các bài sau:",
         "- **{{optimistic-lock|Optimistic locking}} với `@Version`** (bài locking): mỗi dòng có số phiên bản, ghi đè phiên bản cũ thì bị từ chối.",
         "- **`UPDATE seat SET status = 'HELD' WHERE id = ? AND status = 'FREE'`**: chỉ người đầu tiên cập nhật được dòng đó, những người sau cập nhật 0 dòng.",
@@ -108,8 +121,42 @@ holds.compute(seat, (k, cur) ->
           "Thêm `Thread.sleep()` giữa hai bước",
         ],
         answer: 1,
-        explain: "`putIfAbsent` kiểm tra và đặt trong một thao tác nguyên tử (đã chạy: đúng 1 người mua được ghế).",
+        explain: "`putIfAbsent` kiểm tra và đặt trong một thao tác nguyên tử (đã chạy: đúng 1 người mua được ghế). Đây là mức tối thiểu cho ghế không có hạn giữ; khi có giữ chỗ rồi xác nhận, cần thêm mã giữ chỗ ở phần tiếp theo.",
       },
+      parts: [
+        {
+          id: "movie-ticket-timeline",
+          title: "Timeline: giữ chỗ, hết hạn, xác nhận muộn",
+          intro: [
+            "Bài toán: A giữ ghế A1 để thanh toán, bỏ đi, hết 5 phút thì B giữ A1, rồi A quay lại bấm xác nhận. Ghế phải thuộc về B, không phải A.",
+            "Mỗi ghế có **một trạng thái**: `FREE`, `HELD(holdId, hết hạn)` hoặc `SOLD(holdId)`. Giữ chỗ cấp một `holdId` mới. Xác nhận phải mang theo `holdId`. Đã chạy trên JDK 21 với đồng hồ giả (hạn 300 giây):",
+            "- **t=0**: A giữ A1, nhận `H1`.",
+            "- **t=100**: B giữ A1 bị từ chối vì `H1` còn hạn.",
+            "- **t=301**: `H1` đã hết hạn, B giữ A1 và nhận `H2`.",
+            "- **t=302**: A xác nhận `H1`: `REJECTED`, vì ghế đang là `HELD(H2)`.",
+            "- **t=303**: B xác nhận `H2`: `SOLD`.",
+            "- **t=304**: B bấm xác nhận lần nữa: `ALREADY_SOLD`, trạng thái không đổi (an toàn khi mạng retry hoặc bấm đúp).",
+            "Hai người bấm cùng lúc: 16 thread cùng giữ một ghế trống thì đúng 1 thread thắng; 16 thread cùng xác nhận một `holdId` thì ra `{SOLD=1, ALREADY_SOLD=15}`. Cả hai đều dựa vào việc kiểm tra và đổi trạng thái nằm trong **một** thao tác nguyên tử trên cùng một ghế.",
+            "Khi có database: giữ chỗ là `UPDATE seat SET status='HELD', hold_id=?, expires_at=? WHERE id=? AND (status='FREE' OR (status='HELD' AND expires_at <= now()))`, xác nhận là `UPDATE seat SET status='SOLD' WHERE id=? AND hold_id=? AND status='HELD' AND expires_at > now()`. Số dòng bị cập nhật (1 hoặc 0) cho biết thắng hay thua. Đây là mô tả cách làm, không phải kết quả đã chạy.",
+          ],
+          takeaway: {
+            lines: [
+              "Xác nhận phải theo mã giữ chỗ và hạn, trong cùng thao tác nguyên tử với việc đổi trạng thái. Hold cũ đến muộn không được bán ghế.",
+            ],
+          },
+          quiz: {
+            question: "A giữ ghế với mã `H1`, hết hạn, B giữ lại với `H2`. A bấm xác nhận `H1`. Thiết kế nào xử lý đúng?",
+            options: [
+              "Hai map riêng: `holds` kiểm tra đúng người rồi `booked.putIfAbsent`, mỗi bước atomic riêng",
+              "Một trạng thái ghế, xác nhận chỉ thành `SOLD` nếu `holdId` khớp và chưa hết hạn, trong một thao tác nguyên tử",
+              "Cho A xác nhận thành công vì A đã giữ trước",
+              "Xoá hết hold hết hạn bằng một job định kỳ rồi tin vào job đó",
+            ],
+            answer: 1,
+            explain: "Giữ và bán là hai bước của cùng một ghế nên cần một chỗ chứa trạng thái. Với hai map riêng, hai thao tác atomic ghép lại không bảo đảm xác nhận đúng lượt giữ. Job dọn định kỳ chỉ làm gọn dữ liệu, không thay cho việc kiểm tra `holdId` và hạn lúc xác nhận.",
+          },
+        },
+      ],
     },
     {
       id: "elevator",
@@ -262,7 +309,7 @@ for (int[] d : dirs) {
   cards: [
     { q: "Check-then-act là gì, vì sao nguy hiểm?", a: "Kiểm tra điều kiện rồi mới hành động, hai bước tách rời nên có thể bị chen ngang (race condition). Dùng thao tác nguyên tử như putIfAbsent hoặc compute." },
     { q: "ConcurrentHashMap có chống được double-booking không?", a: "Từng thao tác thì an toàn, nhưng if (!containsKey) put là hai bước nên vẫn lỗi. Phải dùng putIfAbsent hoặc compute để gộp thành một bước." },
-    { q: "Giữ chỗ có hạn làm thế nào?", a: "Lưu hold gồm user và thời điểm hết hạn. Khi giữ, nếu hold cũ đã hết hạn thì thay bằng hold mới. Xác nhận chỉ thành công khi hold còn hạn và đúng người." },
+    { q: "Giữ chỗ có hạn làm thế nào?", a: "Mỗi ghế một trạng thái: FREE, HELD(holdId, hết hạn), SOLD(holdId). Khi giữ, nếu hold cũ đã hết hạn thì thay bằng hold mới có mã mới. Xác nhận chỉ chuyển sang SOLD khi holdId khớp và còn hạn, trong cùng một thao tác nguyên tử; hold cũ đến muộn bị từ chối." },
     { q: "Nhiều server thì khoá ghế ở đâu?", a: "Ở database (UPDATE ... WHERE status = 'FREE', hoặc @Version) hay Redis (SET NX EX), không thể ở bộ nhớ của một JVM." },
     { q: "FIFO và SCAN khác nhau thế nào?", a: "FIFO phục vụ theo thứ tự gọi, tốn đường (25 tầng trong ví dụ). SCAN đi hết một chiều rồi quay đầu (13 tầng), và tránh bỏ đói tầng xa." },
     { q: "Vì sao chỉ kiểm tra thắng quanh quân vừa thả?", a: "Mọi chuỗi thắng mới đều đi qua quân đó. Xét 4 hướng hai phía, chi phí không phụ thuộc kích thước bàn." },

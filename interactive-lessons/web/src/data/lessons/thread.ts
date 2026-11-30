@@ -32,20 +32,21 @@ export const thread: Lesson = {
       scene: "proc",
       intro: [
         "**Process** là chương trình đang chạy với vùng nhớ riêng (mỗi `java -jar app.jar` là một process). **Thread** là luồng thực thi bên trong process: các thread trong cùng JVM **dùng chung heap** (object, static field) nhưng **mỗi thread có stack riêng** (biến local, lời gọi method). Như một căn nhà: chung tủ lạnh, mỗi người một cuốn sổ; hai người cùng lấy hộp sữa cuối là race condition.",
+        "Cẩn thận: **biến local** thuộc riêng lần gọi, nhưng **object mà nó trỏ tới** vẫn có thể dùng chung. Hai người có chìa riêng nhưng cùng mở một tủ. Ví dụ `var list = sharedList;` chỉ chép chìa (tham chiếu), không chép danh sách; hai thread cùng `list.add(...)` vẫn đụng nhau. Biến local chỉ an toàn khi object nó trỏ tới do chính lần gọi đó tạo ra và không đưa cho thread khác.",
         "Vì vậy singleton bean phải stateless: mọi thread Tomcat dùng chung một instance, nên field kiểu `private User currentUser` làm request A đọc ra user của request B. Dữ liệu theo request phải là biến local, tham số, hoặc `ThreadLocal` (mỗi thread một bản riêng, học ở bài Deadlock & ThreadLocal).",
       ],
       takeaway: {
         title: "Chuỗi nhân quả cần nhớ",
         lines: [
           "Các thread dùng chung heap → field của singleton bean bị mọi request cùng đọc ghi → bean phải stateless.",
-          "Dữ liệu theo request đặt ở biến local, tham số hoặc `ThreadLocal`.",
+          "Dữ liệu theo request đặt ở biến local trỏ tới object riêng của lần gọi, tham số hoặc `ThreadLocal`.",
         ],
       },
       quiz: {
         question: "Câu nào đúng về các thread trong cùng một JVM?",
         options: ["Mỗi thread có heap riêng", "Dùng chung heap, mỗi thread có stack riêng", "Dùng chung cả stack", "Mỗi thread là một process"],
         answer: 1,
-        explain: "Biến local nằm trên stack nên tự nhiên thread-safe; field của object dùng chung thì không.",
+        explain: "Heap dùng chung, stack riêng. Biến local (chính cái chìa) thuộc stack của thread nên không bị thread khác đè; nhưng nếu nó trỏ tới object dùng chung trên heap thì object đó vẫn có thể bị đụng. Field của object dùng chung không an toàn nếu không đồng bộ.",
       },
     },
     {
@@ -412,4 +413,12 @@ pool.submit(job).get(); pool.submit(job).get();`,
   ],
   modelAnswer:
     "Process là chương trình đang chạy với vùng nhớ riêng, thread là luồng thực thi bên trong process; các thread chia sẻ heap nhưng mỗi thread có stack riêng, nên biến local an toàn còn field dùng chung phải đồng bộ, và singleton bean phải stateless. Runnable không trả kết quả, Callable trả kết quả qua Future; em không tự new Thread mà dùng executor, và nhớ submit() nuốt exception nếu không gọi get(). Thread có 6 trạng thái, không có RUNNING; thread chờ I/O vẫn là RUNNABLE, BLOCKED chỉ dành cho synchronized. start() tạo thread mới còn gọi run() chỉ chạy trên thread hiện tại. Daemon thread bị JVM bỏ lại khi thoát. Dừng thread là cơ chế hợp tác qua interrupt: khi bắt InterruptedException em gọi lại interrupt() để khôi phục cờ, vì shutdownNow() dựa vào nó.",
+  cards: [
+    { q: "Nên tạo thread bằng new Thread() hay dùng executor?", a: "Trong code thật dùng executor hoặc pool: tái sử dụng thread, giới hạn số lượng, quản lý vòng đời. new Thread cho mỗi task dễ tạo quá nhiều thread." },
+    { q: "Task cần trả kết quả hoặc ném checked exception. Runnable hay Callable?", a: "Callable: call() trả giá trị qua Future và được khai báo throws Exception. Runnable.run() không trả gì và không ném checked exception." },
+    { q: "Gửi task bằng submit() mà không gọi get(). Task ném lỗi thì sao?", a: "Lỗi được cất vào Future và không có dòng log nào. execute() thì lỗi văng ra khỏi thread và được in. Muốn thấy lỗi với submit thì phải gọi get() và đọc getCause()." },
+    { q: "Muốn chạy song song thì gọi t.start() hay t.run()?", a: "start(): tạo luồng mới rồi chạy run() trên luồng đó. Gọi run() trực tiếp chỉ là gọi method thường trên thread hiện tại." },
+    { q: "Muốn thread đang sleep hay wait dừng lại. Làm thế nào?", a: "interrupt() là cơ chế hợp tác: thread nhận InterruptedException hoặc kiểm tra isInterrupted(), tự dọn rồi thoát. Bắt InterruptedException thì đặt lại cờ hoặc ném lại, đừng nuốt." },
+    { q: "Singleton bean cần dữ liệu riêng cho từng request. Làm gì?", a: "Không đặt vào field của bean vì mọi thread dùng chung một instance. Dùng biến local, tham số, hoặc ThreadLocal và nhớ remove() khi xong." },
+  ],
 };

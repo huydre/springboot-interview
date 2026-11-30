@@ -423,6 +423,7 @@ class Folder implements Node {
       intro: [
         "**Bridge** tách một class có **hai chiều thay đổi** (hình dạng và cách vẽ) thành hai hệ phân cấp, nối bằng **composition**. Thay vì 2 hình × 2 cách vẽ = 4 class, bạn có 2 + 2.",
         "Giống điều khiển từ xa và tivi: hai thứ phát triển riêng, chỉ cần nói chung một chuẩn tín hiệu. Đổi tivi không bắt phải đổi kiểu điều khiển.",
+        "Điều kiện để \"thêm hình mà không sửa renderer\": giao diện renderer phải là **bộ lệnh vẽ chung** (ví dụ `line(x1, y1, x2, y2)`), không phải một lệnh riêng cho từng hình. Nếu renderer có `drawCircle` và `drawSquare`, nó đã biết loại hình, nên thêm `Triangle` buộc phải thêm `drawTriangle` vào mọi renderer. Với `line`, `Triangle.draw()` chỉ gọi `line` ba lần: `line(a,b)`, `line(b,c)`, `line(c,a)`. Đã chạy trên JDK 21 với renderer SVG ra `<line 0,0 4,0/> <line 4,0 2,3/> <line 2,3 0,0/>` và renderer raster ra `pixels 0,0-4,0 pixels 4,0-2,3 pixels 2,3-0,0`, cả hai renderer không đổi dòng nào.",
       ],
       widgetTitle: "Hình và cách vẽ",
       compare: [
@@ -442,7 +443,7 @@ class RasterCircle {}  class RasterSquare {}      // hai chiều nhân nhau`,
 class Circle extends Shape { String draw() { return r.drawCircle(5); } }
 new Circle(new Vector()).draw();`,
           [
-            ask("Thêm hình Triangle", ok("Thêm **1** class `Triangle`.")),
+            ask("Thêm hình Triangle", ok("Thêm **1** class `Triangle`, nếu renderer dùng bộ lệnh chung như `line` (với `drawCircle` riêng cho từng hình thì phải thêm `drawTriangle` vào mọi renderer).")),
             ask("Thêm cách vẽ SVG", ok("Thêm **1** class `Svg implements Renderer`. Đã chạy cả 4 tổ hợp, ví dụ `vector circle r=5` và `pixels square 4`.")),
           ],
           "Số class bằng tổng của hai chiều.",

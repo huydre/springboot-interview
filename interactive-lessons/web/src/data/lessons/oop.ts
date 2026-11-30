@@ -676,6 +676,7 @@ static void p(int... x)  { print("varargs"); }`,
         id: "generics-invariance",
         title: "Generics: vì sao List<Integer> không phải List<Number>",
         intro: [
+          "Phần này là nhánh riêng, tách khỏi câu interface vs abstract ở trên: mới học thì có thể đọc tiếp Phần 9 trước rồi quay lại. Phần wildcard (PECS) ngay sau chỉ cần khi đã quen `List<Integer>` và `List<Number>` ở đây.",
           "Interface cho một hợp đồng chạy với nhiều class. **Generics** cho một class hay method chạy với nhiều **kiểu dữ liệu**: `List<T>`, `Map<K, V>`, `Optional<T>`. Chữ `T` là tham số kiểu, điền vào lúc dùng: `List<String>`.",
           "Trước Java 5 chưa có generics, `List` chứa `Object`. Bỏ nhầm một `Integer` vào list tên khách hàng vẫn compile, rồi lúc đọc ra và ép kiểu `(String)` mới nổ `ClassCastException`, có khi ở một màn hình khác hẳn. Generics đưa lỗi đó về **lúc compile** và bỏ được các phép ép kiểu.",
           "Câu hỏi xoáy: `Integer` là một `Number`, vậy `List<Integer>` có phải là một `List<Number>` không? **Không**. Đã chạy `javac`: `incompatible types: List<Integer> cannot be converted to List<Number>`. Lý do: nếu được, ai đó gán `List<Number> nums = ints;` rồi `nums.add(2.5)`, và list số nguyên bỗng chứa một `Double`. Tính chất này gọi là **invariance** (bất biến).",
@@ -707,12 +708,14 @@ static void p(int... x)  { print("varargs"); }`,
       {
         id: "generics-pecs",
         title: "Wildcard và PECS",
+        senior: true,
         intro: [
           "Method `sum(List<Number>)` ở trên quá chặt: chỉ nhận đúng `List<Number>`. Muốn một method nhận được cả `List<Integer>` lẫn `List<Double>`, dùng **wildcard** (`?`, nghĩa là \"một kiểu nào đó\"):",
           "- **`List<? extends Number>`**: list của một kiểu con nào đó của `Number`. **Đọc** ra được `Number`, nhưng **không thêm** được gì (trừ `null`), vì không biết đó là list `Integer` hay `Double`.",
           "- **`List<? super Integer>`**: list của `Integer` hoặc kiểu cha của nó (`Number`, `Object`). **Thêm** được `Integer`, nhưng đọc ra chỉ biết là `Object`.",
           "- **`List<?>`**: kiểu gì cũng được, chỉ đọc ra `Object`.",
-          "Mẹo nhớ **PECS**: **P**roducer **E**xtends, **C**onsumer **S**uper. Tham số mà method **lấy dữ liệu ra** (producer) thì dùng `extends`; tham số mà method **bỏ dữ liệu vào** (consumer) thì dùng `super`. JDK viết đúng như vậy: `Collections.copy(List<? super T> dest, List<? extends T> src)`.",
+          "Hai chiều dễ nhầm, nên nhìn ví dụ nhỏ: `List<? super Integer> out = new ArrayList<Number>(); out.add(42);` hợp lệ vì đích chắc chắn nhận được `Integer`. Ngược lại `List<? extends Number> in = List.of(1, 2.5);` chỉ để **lấy ra** `Number`; thêm vào thì compiler cấm vì không biết list thật là loại nào.",
+          "Mẹo nhớ **PECS**: **P**roducer **E**xtends, **C**onsumer **S**uper. Dùng `? extends T` để **lấy ra** giá trị kiểu `T` (method đọc từ tham số, tham số là producer), và `? super T` để **đưa vào** giá trị kiểu `T` (tham số là consumer). JDK viết đúng như vậy: `Collections.copy(List<? super T> dest, List<? extends T> src)`.",
         ],
         widgetTitle: "Cùng một method tính tổng, hai cách khai báo tham số",
         compare: [

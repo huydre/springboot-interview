@@ -227,7 +227,7 @@ void on(OrderPaid e) { mail.send(e.id()); }`,
 @KafkaListener(topics = "order-paid")
 void on(String payload) { mail.send(payload); }`,
               [
-                ask("Subscriber chậm hoặc lỗi", ok("Publisher không biết và không bị ảnh hưởng; subscriber tự đọc lại từ vị trí (offset: số thứ tự tin nhắn trong topic) mà nó đã xử lý tới, nên không mất tin.")),
+                ask("Subscriber chậm hoặc lỗi", ok("Publisher không biết và không bị ảnh hưởng; consumer đọc tiếp từ offset đã lưu (số thứ tự tin nhắn trong từng partition của topic), miễn là tin vẫn còn được lưu trong thời hạn giữ của topic. Ví dụ: hai sổ giao hàng có hai dấu trang riêng; nếu trang cũ đã bị xé bỏ (hết thời hạn giữ) thì dấu trang không giúp đọc lại được nữa.")),
                 ask("Thêm một service mới cần sự kiện này", ok("Chỉ việc subscribe topic, không sửa publisher.")),
                 ask("Cần chạy đúng một lần", bad("Broker thường giao **ít nhất một lần** (có thể giao lặp khi retry), nên subscriber phải idempotent (xử lý lặp vẫn ra cùng kết quả; xem bài System Design Concepts, phần message queue). Thêm độ trễ mạng và việc vận hành broker.")),
               ],

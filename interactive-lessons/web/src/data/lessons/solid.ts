@@ -229,7 +229,8 @@ class PayService      { void pay(OrderData o)               { o.status = "PAID";
       intro: [
         "OCP mở rộng bằng class con và interface. Nhưng class con nào cũng dùng thay cha được không?",
         "**LSP**: ở đâu dùng class cha, thay bằng class con thì code vẫn phải đúng. Class con phải **giữ lời hứa** của class cha, không chỉ \"là một\" ngoài đời.",
-        "`ReadOnlyList extends ArrayList` cho `add()` ném lỗi: hàm `addDefaults(List)` đúng với mọi `List` lại nổ. Thử cả hai cách.",
+        "Ví dụ gần gũi: tài khoản cha cho phép rút đến hết số dư. Lớp con `LockedAccount` từ chối rút đúng bằng số dư thì phá hợp đồng của cha: code viết cho tài khoản cha tin rằng \"rút bằng số dư là được\" và bất ngờ bị chặn.",
+        "Với danh sách: `ReadOnlyList extends ArrayList` cho `add()` ném lỗi, nên hàm `addDefaults(ArrayList)` viết theo lời hứa của `ArrayList` (thêm được phần tử) lại nổ. Lưu ý: ở mức interface `List` thì `add` là thao tác **tùy chọn**, `List.of(...)` ném `UnsupportedOperationException` là hợp lệ vì tài liệu của `List` nói trước điều đó. Vi phạm xảy ra khi lớp con từ chối thao tác mà **kiểu cha đã cam kết**, ở đây là `ArrayList`. Thử cả hai cách.",
       ],
       widget: "lsp-solid",
       widgetTitle: "Danh sách chỉ đọc: kế thừa hay tách kiểu",
@@ -249,7 +250,7 @@ class PayService      { void pay(OrderData o)               { o.status = "PAID";
           "Class con ở package khác với class cha",
         ],
         answer: 1,
-        explain: "Nếu code dùng class cha phải biết đang cầm class con nào mới an toàn, tức là class con không thay thế được class cha.",
+        explain: "Nếu code dùng class cha phải biết đang cầm class con nào mới an toàn, tức là class con không thay thế được class cha. Điều kiện: thao tác bị từ chối phải là thứ kiểu cha đã cam kết; với thao tác tùy chọn được ghi rõ trong tài liệu của kiểu cha (như `List.add`) thì từ chối là hợp lệ.",
       },
       parts: [
         {

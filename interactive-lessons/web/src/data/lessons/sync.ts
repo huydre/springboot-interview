@@ -175,6 +175,7 @@ export const sync: Lesson = {
         "`volatile` đảm bảo **visibility** (ghi xong thread khác thấy ngay) và chống **reorder**, nhưng **không** đảm bảo nguyên tử. Reorder là việc compiler hoặc CPU được đổi thứ tự các lệnh, miễn là chính thread đó không thấy khác biệt; thread khác thì có thể thấy lệnh sau xảy ra trước lệnh trước. Đã đo cờ dừng: `boolean running` thường thì worker vẫn chạy sau 3 giây chờ (JIT có thể đưa việc đọc ra khỏi vòng lặp); `volatile boolean` thì dừng ngay.",
         "Hợp cho cờ trạng thái, một thread ghi nhiều thread đọc, và **double-checked locking** (singleton lười: kiểm tra `instance == null` không khoá, chỉ khi null mới vào `synchronized` và kiểm tra lại; field `instance` phải `volatile` để thread khác không thấy object tạo dở). Không hợp cho đọc-sửa-ghi như `count++`.",
         "Tình huống hay gặp: vòng lặp `while (running) { ... }` với `running` là `boolean` thường, thread khác đặt `running = false` mà vòng lặp không dừng. Nếu bạn thêm `System.out.println` vào vòng lặp thì cờ thường \"tự dưng\" dừng được: câu hỏi cuối phần này hỏi vì sao và có nên dựa vào đó không.",
+        "Cách làm đúng không cần log: worker đọc `volatile boolean running`, thread điều khiển đặt `running = false`. Chỉ cần một biến `volatile` ở **cả hai phía** nhìn thấy cùng một cờ.",
       ],
       takeaway: {
         lines: [
@@ -183,9 +184,9 @@ export const sync: Lesson = {
       },
       quiz: {
         question: "Thêm System.out.println vào vòng lặp làm cờ không volatile \"tự dưng\" dừng được. Có nên dựa vào đó?",
-        options: ["Có", "Không: println có lock bên trong, vô tình buộc thread đọc lại cờ từ bộ nhớ; đó là may mắn, phải dùng volatile", "Có nếu chạy trên Linux", "Không quan trọng"],
+        options: ["Có, println đã đồng bộ hai thread với nhau", "Không: println chỉ làm lỗi khó xuất hiện hơn (đổi cách JIT tối ưu, có lock bên trong phía đọc), không tạo ra liên hệ happens-before với thread ghi cờ; phải dùng volatile", "Có nếu chạy trên Linux", "Không quan trọng"],
         answer: 1,
-        explain: "Lock bên trong println tình cờ cho visibility (Phần 4 gọi đó là happens-before). Bỏ println hoặc đổi JVM là lỗi quay lại; chỉ volatile là bảo đảm của ngôn ngữ.",
+        explain: "Lock bên trong println nằm ở phía đọc. Nó không phối hợp với thread ghi cờ qua cùng một lock, nên không có bảo đảm happens-before giữa hai thread. Nó chỉ tình cờ làm JIT không đưa việc đọc cờ ra khỏi vòng lặp. Bỏ println hoặc đổi JVM là lỗi quay lại; chỉ volatile (hoặc cùng một lock ở cả hai phía) là bảo đảm của ngôn ngữ.",
       },
     },
     {
@@ -416,4 +417,12 @@ l2.tryLock(1, TimeUnit.SECONDS);`,
   ],
   modelAnswer:
     "count++ gồm đọc, cộng, ghi nên nhiều thread có thể cùng đọc một giá trị và mất lần tăng; em đã thử 8 thread mỗi thread 5 triệu lần thì mất hơn một nửa. synchronized dùng monitor lock, đảm bảo một thread một lúc và visibility, reentrant và tự nhả khi có exception. volatile chỉ đảm bảo visibility và chống reorder, không làm count++ nguyên tử, nên em dùng cho cờ trạng thái. AtomicInteger dùng lệnh nguyên tử của CPU, không lock; với counter tranh chấp cao em dùng LongAdder, em đo nó nhanh hơn hẳn. ReentrantLock thêm tryLock có timeout, ReadWriteLock cho nhiều reader. ConcurrentHashMap Java 8 khoá theo bucket, CAS khi bucket rỗng, đọc không lock, cấm null; nhưng get rồi put vẫn là race nên em dùng merge, compute hay computeIfAbsent.",
+  cards: [
+    { q: "Nhiều thread cùng tăng một biến đếm. Dùng gì?", a: "AtomicInteger (hoặc LongAdder khi tranh chấp cao) cho một bộ đếm đơn; synchronized hoặc lock khi phải bảo vệ nhiều biến cùng lúc. volatile không đủ vì count++ là đọc, cộng, ghi." },
+    { q: "Một cờ dừng: một thread ghi, nhiều thread đọc. volatile hay synchronized?", a: "volatile boolean là đủ: chỉ cần thread khác thấy giá trị mới (visibility), không cần nguyên tử." },
+    { q: "Khi nào chọn ReentrantLock thay vì synchronized?", a: "Khi cần tryLock có timeout, lock ngắt được, lock công bằng, hoặc nhiều Condition. Không cần mấy thứ đó thì synchronized đơn giản hơn và tự nhả lock." },
+    { q: "Đọc rất nhiều, ghi rất ít, đoạn đọc ngắn. Chọn khóa nào?", a: "ReadWriteLock cho nhiều reader chạy song song; StampedLock đọc lạc quan nếu cần nhanh hơn nữa. Đổi lại code phức tạp hơn, nên đo trước khi dùng." },
+    { q: "Nhiều thread cùng đếm theo key trong một Map. Làm sao?", a: "ConcurrentHashMap với merge hoặc compute. Tránh containsKey rồi put vì giữa hai bước có thread khác chen vào." },
+    { q: "Singleton lười dùng double-checked locking cần điều kiện gì?", a: "Field instance phải volatile. Không có thì thread khác có thể thấy object tạo dở do reorder." },
+  ],
 };

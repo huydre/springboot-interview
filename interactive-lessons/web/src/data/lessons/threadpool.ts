@@ -228,6 +228,7 @@ export const threadpool: Lesson = {
       scene: "factory",
       intro: [
         "`newFixedThreadPool(n)` và `newSingleThreadExecutor()` dùng `LinkedBlockingQueue` không giới hạn: đã đo `remainingCapacity()` là 2147483647, gửi 100.000 task chậm vào pool 10 thread thì threads=10, queue=99990, không một exception nào.",
+        "Ví dụ nhỏ: `newFixedThreadPool(10)` có thể đạt 10 worker nhưng không bao giờ tạo worker thứ 11. Như 10 quầy đều bận thì khách thứ 11 xếp hàng, không có quầy thứ 11. Đã chạy trên JDK 21 với 11 task chạy lâu: `threads=10 queue=1 rejected=0`.",
         "Theo luật ở Phần 2, queue không bao giờ đầy thì pool không bao giờ tạo thêm thread quá core và không bao giờ reject. Quá tải mà không có tín hiệu, task cứ dồn vào queue tới khi OOM.",
       ],
       takeaway: {
@@ -501,4 +502,12 @@ return left.join() + r;
   ],
   modelAnswer:
     "ThreadPoolExecutor xử lý task theo thứ tự: chưa đủ core thread thì tạo thread mới; đủ core thì đẩy vào queue; queue đầy mà chưa tới max thì tạo thêm thread; đã max thì áp dụng rejection policy, mặc định là AbortPolicy ném RejectedExecutionException. Ví dụ core 2, max 4, queue 10, submit 20 task chạy lâu thì 4 task chạy, 10 nằm trong queue, 6 bị reject; em đã chạy thử và ra đúng như vậy. Vì thứ tự này, em luôn dùng queue có giới hạn, nếu không max chẳng bao giờ được dùng và queue có thể phình tới OOM, đó là lý do newFixedThreadPool nguy hiểm, còn newCachedThreadPool thì tạo thread không giới hạn. Kích thước pool em ước lượng bằng số core nhân (1 + thời gian chờ chia thời gian xử lý) rồi đối chiếu với connection pool và load test. Khi tắt em dùng shutdown, awaitTermination, rồi mới shutdownNow. Trong Spring em khai báo ThreadPoolTaskExecutor với queueCapacity có giới hạn vì mặc định là Integer.MAX_VALUE.",
+  cards: [
+    { q: "Pool core 2, max 4, queue 10. Task thứ 3 vào đâu, task thứ 13 vào đâu?", a: "Task 3 vào queue, vì đã đủ core thì xếp hàng. Task 13 mới tạo thread thứ 3 (vượt core), vì thread mới chỉ nở khi queue đầy." },
+    { q: "newFixedThreadPool có an toàn cho production không?", a: "Cần cẩn thận: queue LinkedBlockingQueue không giới hạn, quá tải thì task dồn vào queue tới khi hết bộ nhớ mà không bị reject. Tự tạo ThreadPoolExecutor với queue có giới hạn và rejection policy rõ ràng." },
+    { q: "Task CPU-bound hay I/O-bound thì chọn cỡ pool thế nào?", a: "CPU-bound: gần số core. I/O-bound: lớn hơn, theo tỷ lệ thời gian chờ so với tính toán. Đây là quy tắc ước lượng, cần đo trên tải thật." },
+    { q: "Queue đầy, đã đạt max. Muốn nguồn gửi chậm lại thay vì mất task?", a: "CallerRunsPolicy: thread gọi tự chạy task nên nguồn gửi bị chậm lại (back-pressure). AbortPolicy ném RejectedExecutionException; DiscardPolicy bỏ task im lặng nên chỉ dùng khi mất được." },
+    { q: "Tắt pool khi ứng dụng dừng thế nào?", a: "shutdown() không nhận task mới và chạy nốt task đang có, rồi awaitTermination chờ. Hết hạn mà chưa xong thì shutdownNow() ngắt các thread đang chạy." },
+    { q: "newCachedThreadPool khi nào chấp nhận được?", a: "Khi task ngắn và số lượng bị chặn ở nơi khác. Max gần như vô hạn nên task chậm làm số thread tăng không giới hạn." },
+  ],
 };

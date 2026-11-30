@@ -159,7 +159,12 @@ export const hashmap: Lesson = {
       widget: "treeify",
       widgetTitle: "Dồn key cùng hashCode vào một bucket",
       after: [
-        "Vì sao 8? Với hash tốt, xác suất một bucket có 8 node chỉ khoảng 6 phần trăm triệu, nên treeify gần như chỉ xảy ra khi hashCode tệ hoặc bị tấn công hash flooding (kẻ tấn công cố tình gửi rất nhiều key có cùng hashCode, ví dụ làm tên tham số HTTP, để dồn tất cả vào một bucket và làm server chậm hẳn). Tree còn ≤ 6 node thì quay về list; khoảng đệm 6 ↔ 8 tránh chuyển qua lại liên tục. TreeNode tốn gấp khoảng đôi bộ nhớ so với Node, nên không dùng cây ngay từ đầu.",
+        "Vì sao 8? Với hash tốt, xác suất một bucket có 8 node chỉ khoảng 6 phần trăm triệu, nên treeify gần như chỉ xảy ra khi hashCode tệ hoặc bị tấn công hash flooding (kẻ tấn công cố tình gửi rất nhiều key có cùng hashCode, ví dụ làm tên tham số HTTP, để dồn tất cả vào một bucket và làm server chậm hẳn). TreeNode tốn gấp khoảng đôi bộ nhớ so với Node, nên không dùng cây ngay từ đầu.",
+        "Cây quay về list thì có **hai trường hợp khác nhau**, đừng gộp thành một quy tắc \"còn ≤ 6 node thì về list\":",
+        "- **Thêm**: bucket thứ 9 trở lên, table ≥ 64 thì thành cây.",
+        "- **Resize tách bin**: bin cây được tách thành hai nhóm (ở lại bucket cũ và sang bucket `i + oldCap`). Mỗi nhóm có **≤ 6 node** thì thành list, nhóm lớn hơn giữ là cây. Khoảng đệm 6 ↔ 8 tránh chuyển qua lại liên tục.",
+        "- **Xóa khỏi cây**: OpenJDK xét hình dạng cây (cây quá nhỏ, thiếu nhánh) chứ không đếm đúng 6 node. Đây là chi tiết đào sâu, đọc `HashMap.TreeNode.removeTreeNode` nếu cần.",
+        "Ví dụ chạy thật trên JDK 21 (reflection đọc `table`): một bin 9 node trong table 64, rồi resize lên 128. Tách thành 4 + 5 thì cả hai bucket thành `Node` (list). Tách thành 7 + 2 thì bucket ở lại vẫn là `TreeNode`, bucket `64` là `Node`. Kết quả này đến từ việc đếm từng nhóm sau khi tách, không phải từ việc xóa một phần tử.",
       ],
       quiz: {
         question: "Table đang 16 ô, một bucket vừa nhận node thứ 9. HashMap làm gì?",
@@ -323,4 +328,12 @@ export const hashmap: Lesson = {
   ],
   modelAnswer:
     "Bên trong HashMap là một mảng bucket có độ dài luôn là luỹ thừa của 2. Khi put, nó lấy hashCode của key, trộn 16 bit cao xuống bit thấp, rồi tính index bằng (n - 1) & hash, tương đương chia lấy dư nhưng nhanh hơn. Bucket rỗng thì đặt node vào; nếu đã có node thì so hash rồi equals: trùng key thì ghi đè và trả value cũ, không thì nối vào cuối. Từ Java 8, khi một bucket vượt quá 8 node và table từ 64 ô trở lên thì list thành red-black tree, nên xấu nhất còn O(log n). Khi số phần tử vượt capacity nhân 0.75 thì table gấp đôi, mặc định ở phần tử thứ 13, và mỗi node hoặc ở nguyên index hoặc sang index cộng capacity cũ. HashMap cho một key null, không đảm bảo thứ tự, không thread-safe nên nhiều thread em dùng ConcurrentHashMap. Em luôn dùng key immutable, và khi biết trước số phần tử thì dùng HashMap.newHashMap để tránh resize.",
+  cards: [
+    { q: "Dùng object tự định nghĩa làm key của HashMap. Cần làm gì?", a: "Override cả equals và hashCode nhất quán, và nên dựa trên field bất biến. Thiếu hashCode thì hai key equals nhau có thể rơi vào bucket khác nhau và get không thấy." },
+    { q: "Biết trước khoảng 1000 phần tử. Khởi tạo HashMap thế nào để tránh resize?", a: "Dùng HashMap.newHashMap(1000) (Java 19 trở lên). new HashMap<>(1000) chỉ cho capacity 1024, threshold 768, nên vẫn resize ở phần tử thứ 769." },
+    { q: "Một bucket nhận node thứ 9 nhưng table mới có 16 ô. HashMap làm gì?", a: "Resize lên 32 thay vì treeify, vì treeify chỉ xảy ra khi table từ 64 ô trở lên. Table nhỏ mà bucket đông thường là do thiếu chỗ, giãn table rẻ hơn dựng cây." },
+    { q: "Khi nào cần ConcurrentHashMap thay cho HashMap?", a: "Khi nhiều thread cùng ghi vào một map: HashMap không an toàn đa luồng. Nhưng containsKey rồi put vẫn là hai bước; dùng merge, compute hoặc computeIfAbsent để gộp thành một thao tác." },
+    { q: "Key bị sửa sau khi đã put (mutable key). Hậu quả là gì?", a: "hashCode đổi nên get tìm sai bucket và không thấy entry, trông như bị mất nhưng vẫn chiếm bộ nhớ. Dùng key bất biến như String, Integer hoặc record." },
+    { q: "Đếm tần suất từ trong một danh sách. Viết gọn và đúng thế nào?", a: "map.merge(word, 1, Integer::sum): key chưa có thì đặt 1, có rồi thì cộng dồn, trong một thao tác. Không cần containsKey rồi get và put." },
+  ],
 };

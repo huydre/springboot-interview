@@ -189,6 +189,7 @@ System.gc();`,
           ],
           after: [
             "Đã chạy thêm với bốn loại reference, mỗi loại trỏ tới một mảng 1 KB: sau `System.gc()`, `weak.get()` thành `null`, `soft.get()` vẫn còn (heap rộng), `phantom.get()` luôn `null` và phantom reference được đưa vào `ReferenceQueue`. Với `-Xmx64m` và một vòng lặp cấp phát tới khi hết heap, soft reference bị xoá trước khi ném `OutOfMemoryError`.",
+            "Với ví dụ `Session`: map phụ `WeakHashMap<Session, Meta>` chỉ để gắn nhãn; khi không còn nơi nào giữ session bằng strong reference, entry có thể biến mất. Vì vậy đừng dùng `size()` của nó để đếm session đang mở.",
             "Thực tế: cache thì dùng Caffeine với giới hạn kích thước (nó có cả `weakKeys()` và `softValues()`); tự dùng `WeakHashMap` hay soft reference làm cache chính thường khó đoán, vì GC quyết định lúc nào xoá.",
           ],
           takeaway: {

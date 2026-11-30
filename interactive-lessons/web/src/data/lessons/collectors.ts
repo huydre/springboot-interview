@@ -67,7 +67,9 @@ export const collectors: Lesson = {
       scene: "tomap",
       intro: [
         "**Bẫy 1, key trùng:** `toMap(Employee::dept, Employee::name)` ném `IllegalStateException: Duplicate key IT`. Sửa bằng merge function (tham số 3) quyết định khi trùng key thì làm gì; tham số 4 (`TreeMap::new`) chọn loại Map.",
-        "**Bẫy 2, value null:** `toMap` ném `NullPointerException` khi có value null, dù `HashMap.put(\"x\", null)` vẫn chạy bình thường. Lý do: bản có merge function đưa từng cặp vào map bằng `Map.merge`, mà với `merge`, null mang nghĩa \"xoá key\" (hàm gộp trả null thì key bị xoá; đã chạy: map `{k=v}` sau `merge` trả null thành `{}`). Ví dụ `Map.merge(key, value, f)`: key chưa có thì đặt `value`, đã có thì thay bằng `f(cũ, mới)`; đã chạy với `{a=1}`, `merge(\"a\", 5, Integer::sum)` ra `{a=6}`, còn `merge(\"b\", 2, Integer::sum)` thêm `b=2`. Vì null đã có nghĩa riêng nên `merge` cấm value null, và bản 2 tham số cũng giữ đúng luật đó bằng `Objects.requireNonNull(value)`.",
+        "**Bẫy 2, value null:** `toMap` ném `NullPointerException` khi có value null, dù `HashMap.put(\"x\", null)` vẫn chạy bình thường. Cần tách hai chuyện khác nhau của `Map.merge(key, value, f)`: **giá trị mới** không được là `null`, còn **kết quả của hàm gộp `f`** mà là `null` thì key bị xoá.",
+        "Ví dụ đã chạy trên JDK 21, bảng có `A=5`: `merge(\"A\", 1, (cũ, mới) -> null)` ra `{}` (A bị xoá); `merge(\"A\", null, Integer::sum)` ném `NullPointerException`. Còn bình thường: key chưa có thì đặt `value`, đã có thì thay bằng `f(cũ, mới)`, ví dụ `{a=1}`, `merge(\"a\", 5, Integer::sum)` ra `{a=6}`.",
+        "Vì `merge` cấm value null (null đã có nghĩa riêng ở phía hàm gộp), `toMap` bản có merge function đi theo luật đó, và bản 2 tham số cũng chặn bằng `Objects.requireNonNull(value)`.",
         "Value có thể null thì lọc trước bằng `filter`, hoặc dùng vòng for với `map.put`.",
       ],
       widget: "tomap-trap",
@@ -247,4 +249,12 @@ export const collectors: Lesson = {
   ],
   modelAnswer:
     "collect gom phần tử của stream thành một kết quả bằng các công thức có sẵn trong Collectors. Em hay dùng groupingBy kèm downstream collector như counting, averagingDouble, mapping, giống GROUP BY trong SQL; mặc định groupingBy trả HashMap nên muốn key sắp xếp em truyền TreeMap::new. Để lấy phần tử lớn nhất mỗi nhóm em dùng maxBy, nó trả Optional nên em bọc bằng collectingAndThen để mở ra. Hai bẫy của toMap là key trùng thì ném IllegalStateException, phải truyền merge function, và value null thì ném NullPointerException vì toMap không nhận value null. partitioningBy khác groupingBy ở chỗ luôn có đủ hai key true và false. reduce dùng để gộp thành một giá trị như tổng; gom vào List hay Map thì dùng collect.",
+  cards: [
+    { q: "Hai user cùng dept mà dùng toMap(dept, name) thì sao?", a: "Ném IllegalStateException: Duplicate key. Thêm merge function (tham số thứ 3) để chọn giữ hay nối giá trị, hoặc dùng groupingBy nếu bạn muốn gom cả hai." },
+    { q: "Muốn nhóm theo dept và đếm số người mỗi nhóm?", a: "groupingBy(User::dept, counting()). Downstream collector xử lý từng nhóm. Mặc định kết quả là HashMap nên thứ tự key không đảm bảo." },
+    { q: "Cần chia đúng hai nhóm đạt và không đạt, kể cả khi một nhóm rỗng. Chọn gì?", a: "partitioningBy: luôn có cả hai key true và false (nhóm rỗng thì là list rỗng). groupingBy chỉ có các key thực sự xuất hiện." },
+    { q: "Giá trị có thể null mà vẫn muốn dùng toMap?", a: "toMap ném NullPointerException khi value null. Lọc null trước bằng filter, hoặc dùng vòng for với map.put nếu thật sự cần lưu null." },
+    { q: "groupingBy nhưng muốn key được sắp xếp hoặc giữ thứ tự xuất hiện?", a: "Dùng dạng 3 tham số: groupingBy(f, TreeMap::new, downstream) để sắp xếp key, hoặc LinkedHashMap::new để giữ thứ tự xuất hiện." },
+    { q: "Cần hai kết quả (ví dụ min và max) từ một lần duyệt stream?", a: "Collectors.teeing(c1, c2, merger) (Java 12 trở lên). Stream chỉ dùng được một lần, nên teeing tránh phải tạo lại stream hai lần." },
+  ],
 };

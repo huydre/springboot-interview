@@ -191,7 +191,7 @@ zdt.withLaterOffsetAtOverlap()           // chọn lần thứ hai`,
       ],
       after: [
         "Lưu và so sánh thời điểm bằng `Instant` (UTC), chỉ dùng `ZonedDateTime` để hiển thị. Việt Nam không có DST nên ít gặp, nhưng hệ thống có khách ở Mỹ hay châu Âu thì gặp thật.",
-        "Với lịch chạy định kỳ thì phải chọn. Lịch theo UTC không bao giờ bị bỏ hay chạy trùng, nhưng một việc nghiệp vụ \"02:30 sáng giờ New York\" sẽ lệch một giờ so với giờ địa phương mỗi khi qua đổi giờ. Nếu việc đó thật sự gắn với giờ địa phương thì khai báo rõ múi giờ cho lịch, ví dụ Spring `@Scheduled(cron = \"0 30 2 * * *\", zone = \"America/New_York\")`, và tránh đặt giờ chạy rơi vào 01:00 tới 02:59.",
+        "Với lịch chạy định kỳ thì phải chọn. Lịch theo UTC tránh được giờ thiếu hoặc giờ lặp do DST (UTC không đổi giờ), nhưng không tránh được việc chạy lại do hệ thống: ví dụ job chốt sổ chạy lúc `00:00Z`, đã ghi sổ nhưng mất phản hồi, lần retry vẫn phải nhận ra sổ đã chốt. Mặt khác, một việc nghiệp vụ \"02:30 sáng giờ New York\" sẽ lệch một giờ so với giờ địa phương mỗi khi qua đổi giờ. Nếu việc đó thật sự gắn với giờ địa phương thì khai báo rõ múi giờ cho lịch, ví dụ Spring `@Scheduled(cron = \"0 30 2 * * *\", zone = \"America/New_York\")`, và tránh đặt giờ chạy rơi vào 01:00 tới 02:59.",
       ],
       trap: {
         title: "Lịch chạy theo giờ địa phương",

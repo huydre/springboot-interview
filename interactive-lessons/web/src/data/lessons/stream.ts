@@ -357,7 +357,8 @@ Stream.of("", "ab", "abcd", "xyz").filter(ok).toList();`,
       title: "Phần 5: map, flatMap và IntStream",
       scene: "flat",
       intro: [
-        "`map` nhận T trả R: mỗi phần tử thành đúng một. `flatMap` nhận T trả Stream<R>: mỗi phần tử thành 0..n, rồi làm phẳng. Ví dụ thực tế: lấy mọi item của mọi đơn hàng.",
+        "Hai đơn hàng: đơn A có bánh và sữa, đơn B trống. Muốn một danh sách mọi món. Dùng `map(order -> order.items())` thì giữ nguyên từng nhóm, ra `[[bánh, sữa], []]` (đã chạy trên JDK 21). Dùng `flatMap(order -> order.items().stream())` thì gom phần tử của mọi nhóm vào một dòng, ra `[bánh, sữa]`, và đơn trống không để lại gì.",
+        "Ký hiệu cho ai cần: `map` nhận `T` trả `R`, mỗi phần tử thành đúng một. `flatMap` nhận `T` trả `Stream<R>`: mỗi phần tử thành 0 đến n phần tử, rồi tất cả được làm phẳng thành một stream. Ví dụ thực tế: lấy mọi item của mọi đơn hàng.",
       ],
       widget: "flatmap",
       widgetTitle: "map vs flatMap trên danh sách đơn hàng",
@@ -398,4 +399,12 @@ Stream.of("", "ab", "abcd", "xyz").filter(ok).toList();`,
   ],
   modelAnswer:
     "Functional interface là interface có đúng một abstract method, nhờ đó viết được lambda: Function biến đổi, Predicate kiểm tra, Supplier cung cấp, Consumer tiêu thụ. Biến local dùng trong lambda phải effectively final vì lambda copy giá trị và có thể chạy sau hoặc ở thread khác. Stream là dây chuyền gồm source, các intermediate operation lazy và một terminal operation; không có terminal thì không chạy gì. Khi chạy, từng phần tử đi hết dây chuyền rồi mới tới phần tử sau, nên findFirst, anyMatch, limit dừng được sớm, ví dụ filter số chẵn rồi findFirst trên 1 đến 6 chỉ xử lý tới số 2. Ngoại lệ là sorted: phải nhận đủ dữ liệu mới cho ra phần tử đầu tiên (distinct cũng phải nhớ các giá trị đã gặp nhưng vẫn cho qua từng phần tử). Stream không sửa collection gốc và chỉ dùng được một lần. map biến một thành một, flatMap biến một thành nhiều rồi làm phẳng; với số em dùng IntStream để tránh boxing. Logic nhiều nhánh hay có checked exception thì em dùng vòng for cho dễ đọc.",
+  cards: [
+    { q: "Khi nào chọn flatMap thay vì map?", a: "Khi hàm trả về một stream (hoặc danh sách) cho mỗi phần tử mà bạn muốn gom thành một dòng phẳng, ví dụ đơn hàng thành các món. map sẽ cho ra stream của stream." },
+    { q: "Tìm phần tử đầu tiên thỏa điều kiện trong stream rất dài. Dùng gì?", a: "filter rồi findFirst (hoặc anyMatch). Đây là short-circuit: dừng ngay khi thấy, và vì stream lazy nên các phần tử sau không bị xử lý." },
+    { q: "Khi nào đổi sang parallel stream?", a: "Chỉ khi dữ liệu lớn (hàng trăm nghìn phần tử trở lên), tác vụ CPU-bound, nguồn dễ chia như ArrayList hay mảng, và không có shared mutable state. Gọi DB hay HTTP thì không, vì dùng chung common pool." },
+    { q: "Cộng nhiều số nguyên trong stream mà muốn tránh boxing. Chọn gì?", a: "mapToInt rồi sum() trên IntStream. Không tạo object Integer cho mỗi phần tử và có sẵn sum, average, summaryStatistics." },
+    { q: "Cần danh sách kết quả không sửa được từ stream (Java 16 trở lên)?", a: "stream.toList() trả danh sách không sửa được. Nếu cần ArrayList sửa được thì collect(Collectors.toCollection(ArrayList::new))." },
+    { q: "Khi nào nên dùng vòng for thay vì stream?", a: "Khi logic nhiều nhánh, cần break hay continue theo trạng thái, phải sửa biến bên ngoài, hoặc lambda dài khó đọc hơn vòng for. Stream hợp với lọc, biến đổi, gom nhóm rõ ràng." },
+  ],
 };

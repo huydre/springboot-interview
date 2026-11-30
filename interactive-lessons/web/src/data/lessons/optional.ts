@@ -231,7 +231,7 @@ export const optional: Lesson = {
           title: "reduce cần giá trị khởi tạo đúng",
           intro: [
             "`reduce(start, f)` gộp các phần tử bằng hàm `f`, bắt đầu từ `start`. Ví dụ `Stream.of(1, 2, 3, 4).reduce(10, Integer::sum)`: tuần tự thì tính 10 + 1 + 2 + 3 + 4 = 20.",
-            "Song song thì dữ liệu bị chia thành nhiều phần, và **mỗi phần đều bắt đầu từ `start`**. Ở đây 4 phần tử chia thành 4 phần: 10 + 1, 10 + 2, 10 + 3, 10 + 4, rồi cộng lại: 4 × 10 + (1 + 2 + 3 + 4) = 50. Đã chạy: tuần tự 20, song song 50.",
+            "Song song thì dữ liệu bị chia thành nhiều nhóm, và **mỗi nhóm đều bắt đầu từ `start`**. Ví dụ chia tay thành hai nhóm `[1, 2]` và `[3, 4]`: nhóm đầu 10 + 1 + 2 = 13, nhóm sau 10 + 3 + 4 = 17, rồi gộp lại 30, không còn là 20. Số nhóm là việc của runtime, không phải của bạn. Trên máy 8 luồng, JDK 21, đã chạy ba lần: tuần tự 20, song song cả ba lần đều 50 (4 nhóm, mỗi phần tử một nhóm). Máy khác có thể ra số khác; điểm cần nhớ là kết quả song song **phụ thuộc cách chia**.",
             "Vì vậy `start` phải là **phần tử đơn vị** (identity) của phép gộp: giá trị mà gộp với `x` thì vẫn ra `x`. Với phép cộng là 0 (x + 0 = x), với phép nhân là 1. `reduce(0, Integer::sum)` đã chạy ra 10 ở cả hai cách.",
             "Điều kiện thứ hai: hàm gộp phải có **tính kết hợp**, tức `(a + b) + c` bằng `a + (b + c)`, để chia nhóm kiểu nào cũng ra cùng kết quả. Phép trừ không có tính này: `reduce(0, (x, y) -> x - y)` trên 1..4 đã chạy ra -10 khi tuần tự và 0 khi song song.",
           ],
@@ -241,10 +241,10 @@ export const optional: Lesson = {
             ],
           },
           quiz: {
-            question: "Stream.of(1, 2, 3, 4).parallel().reduce(0, Integer::sum) ra bao nhiêu?",
-            options: ["10", "50", "Mỗi lần một khác", "0"],
+            question: "Stream.of(1, 2, 3, 4).parallel().reduce(0, Integer::sum) ra bao nhiêu, dù runtime chia thành mấy nhóm?",
+            options: ["10", "50", "Phụ thuộc số nhóm", "0"],
             answer: 0,
-            explain: "0 là phần tử đơn vị của phép cộng (x + 0 = x), nên mỗi phần bắt đầu từ 0 cũng không cộng thêm gì: chia thế nào cũng ra 10. Với 10 thì mỗi phần được cộng thêm 10, nên ra 50.",
+            explain: "0 là phần tử đơn vị của phép cộng (x + 0 = x), nên mỗi phần bắt đầu từ 0 cũng không cộng thêm gì: chia thế nào cũng ra 10. Với 10 thì mỗi nhóm được cộng thêm 10, nên tổng sai và còn đổi theo số nhóm (30 nếu 2 nhóm, 50 nếu 4 nhóm).",
           },
         },
       ],

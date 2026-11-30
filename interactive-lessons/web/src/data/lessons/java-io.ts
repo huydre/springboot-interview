@@ -340,7 +340,7 @@ buf.get();       // đọc ở đâu?`,
 buf.get();`,
           [
             ask("Đọc sau khi flip", ok("Đã chạy: `position=0, limit=3, remaining=3`, đọc đúng 3 byte vừa ghi.")),
-            ask("Ghi tiếp sau khi đọc xong", ok("Gọi `clear()` (xoá hết) hoặc `compact()` (giữ phần chưa đọc) để quay về chế độ ghi.")),
+            ask("Ghi tiếp sau khi đọc xong", ok("Gọi `clear()` (đưa `position` về 0 và `limit` về capacity để ghi lại từ đầu, **không xoá byte cũ** cho tới khi bị ghi đè) hoặc `compact()` (giữ phần chưa đọc) để quay về chế độ ghi. Đã chạy: `allocate(4)`, `putInt(42)`, `clear()`, rồi `getInt()` vẫn ra `42` vì byte còn nguyên.")),
           ],
           "Mỗi lần đổi chiều ghi và đọc đều cần `flip()`, `clear()` hay `compact()`.",
         ),

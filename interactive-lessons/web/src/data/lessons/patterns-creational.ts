@@ -291,6 +291,7 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
         "Builder dựng object từ đầu. Prototype đi đường ngược lại: lấy một object có sẵn rồi sao chép.",
         "**Prototype** tạo object mới bằng cách **sao chép** một object mẫu thay vì dựng từ đầu. Hữu ích khi dựng tốn kém hoặc cấu hình phức tạp.",
         "Điểm mấu chốt là sao chép **nông** (shallow) hay **sâu** (deep).",
+        "Ví dụ đời thường: hai giỏ riêng chứa cùng một chai. Bỏ chai khỏi giỏ A thì giỏ B không đổi (hai giỏ là hai danh sách), nhưng dán lại nhãn lên chai thì cả hai giỏ cùng thấy (chai là một object dùng chung). `new ArrayList<>(tags)` giống chép giỏ chứ không chép chai.",
       ],
       widgetTitle: "Sao chép một Doc có danh sách tag",
       compare: [
@@ -304,13 +305,14 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
           "Bản sao nông chỉ chép tham chiếu. Phần tử bên trong vẫn là của chung.",
         ),
         way(
-          "Sao chép sâu",
-          `Doc deep() { return new Doc(title, new ArrayList<>(tags)); }   // List mới`,
+          "Sao chép danh sách (đủ khi phần tử bất biến)",
+          `Doc deep() { return new Doc(title, new ArrayList<>(tags)); }   // List mới, phần tử vẫn dùng chung`,
           [
-            ask("Thêm tag vào bản gốc", ok("Đã chạy: bản sao sâu vẫn là `[a]`.")),
-            ask("Sửa bản sao", ok("Bản gốc không bị ảnh hưởng.")),
+            ask("Thêm tag vào bản gốc", ok("Đã chạy: bản sao vẫn là `[a]`.")),
+            ask("Sửa bản sao", ok("Bản gốc không bị ảnh hưởng, vì hai bên là hai `List`.")),
+            ask("Tag là object đổi được, đổi tên tag của bản gốc", bad("Đã chạy với `class Tag { String name; }`: `new ArrayList<>(tags)` vẫn dùng chung cùng các `Tag`, nên bản sao thấy tên mới (`[A!]`). Với `String` hay record bất biến thì không sao. Muốn tách hẳn phải chép từng phần tử (`t.copy()`): bản sao sâu thật vẫn là `[a]`.")),
           ],
-          "Bản sao sâu có dữ liệu riêng, hai bên độc lập.",
+          "Chép danh sách tách được danh sách, chưa tách được phần tử. Sao chép sâu thật chép cả phần tử.",
         ),
       ],
       after: [

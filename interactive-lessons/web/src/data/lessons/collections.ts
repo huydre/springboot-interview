@@ -59,12 +59,13 @@ export const collections: Lesson = {
       intro: [
         "Trong nhánh `List`, hai lựa chọn hay bị hỏi nhất là ArrayList và LinkedList.",
         "ArrayList là mảng `Object[]`: `get(i)` là một phép đọc mảng, O(1). LinkedList là danh sách liên kết đôi: `get(i)` phải đi qua từng node (từ đầu gần hơn), O(n).",
+        "Ví dụ trước khi xem số: sổ tay có 1000 trang, bạn cần kẹp thêm một tờ vào trang 500. Nếu đang cầm đúng trang 500 thì kẹp rất nhanh (đó là `LinkedList` khi iterator đã đứng ở đúng node). Nhưng muốn tìm tới trang 500 từ đầu sổ thì phải lật qua nhiều trang (đó là cái giá O(n) của LinkedList). `ArrayList` thì tìm trang 500 ngay, nhưng kẹp vào giữa phải dời các trang sau.",
         "ArrayList đầy thì nới thành `old + (old >> 1)` và copy cả mảng. Kéo số phần tử để xem capacity và số lần copy.",
       ],
       widget: "list-growth",
       widgetTitle: "Capacity của ArrayList, và get(i) tốn bao nhiêu bước",
       after: [
-        "Đã đo bằng reflection: capacity 0 khi mới tạo, 10 ở lần add đầu, 15 ở phần tử thứ 11, 22 ở phần tử thứ 16. \"LinkedList chèn giữa nhanh hơn\" chỉ đúng khi đã đứng sẵn ở vị trí đó; tìm tới đó vẫn O(n), và node rải rác không tận dụng được CPU cache.",
+        "Đã đo bằng reflection: capacity 0 khi mới tạo, 10 ở lần add đầu, 15 ở phần tử thứ 11, 22 ở phần tử thứ 16. \"LinkedList chèn giữa nhanh hơn\" chỉ đúng cho bước **nối lại con trỏ** khi iterator đã đứng sẵn ở vị trí đó; còn `list.add(500, x)` phải duyệt tới index 500 trước, tìm tới đó vẫn O(n), và node rải rác không tận dụng được CPU cache.",
         "Bẫy với `List<Integer>`: `list.remove(1)` xoá theo index (→ [10, 30] từ [10, 20, 30]), còn `list.remove(Integer.valueOf(10))` xoá theo giá trị.",
       ],
       takeaway: {
@@ -232,5 +233,13 @@ export const collections: Lesson = {
         { id: 215, title: "Kth Largest Element in an Array", slug: "kth-largest-element-in-an-array", level: "Medium", hint: "Giữ một min-heap kích thước `k`: `offer` từng số, nếu `size() > k` thì `poll()` số nhỏ nhất. Cuối cùng đỉnh heap (`peek()`) chính là phần tử lớn thứ k, độ phức tạp O(n log k)." },
       ],
     },
+  ],
+  cards: [
+    { q: "Cần danh sách đọc theo index nhiều và thêm vào cuối là chính. Chọn ArrayList hay LinkedList?", a: "ArrayList: get(i) là một phép đọc mảng O(1), thêm cuối trung bình rất rẻ. LinkedList chỉ chèn nhanh khi đã đứng sẵn ở đúng node, còn tìm tới đó vẫn O(n)." },
+    { q: "Khi nào dùng LinkedHashMap thay cho HashMap?", a: "Khi cần giữ thứ tự chèn, hoặc thứ tự truy cập để làm LRU cache với removeEldestEntry. HashMap không đảm bảo thứ tự duyệt." },
+    { q: "Cần top K phần tử lớn nhất từ một luồng dữ liệu rất lớn. Chọn cấu trúc nào?", a: "PriorityQueue làm min-heap giữ đúng K phần tử: thêm phần tử mới, nếu size vượt K thì poll phần tử nhỏ nhất. Mỗi lần O(log K), không cần sắp xếp toàn bộ dữ liệu." },
+    { q: "Cần xóa phần tử trong lúc duyệt một List. Làm cách nào cho an toàn?", a: "Dùng iterator.remove() hoặc list.removeIf(...). list.remove() giữa for-each thường ném ConcurrentModificationException vì iterator phát hiện danh sách bị sửa ngoài ý nó." },
+    { q: "Method cần trả ra một list không cho sửa. Chọn List.of hay Arrays.asList?", a: "List.of: bất biến thật, không add, set, remove và không cho null. Arrays.asList chỉ là view của mảng: set được và ghi xuyên về mảng, chỉ không add hay remove được." },
+    { q: "Cần tìm khóa gần nhất, ví dụ bậc thuế theo thu nhập. Chọn Map nào?", a: "TreeMap: floorKey và ceilingKey tìm khóa gần nhất trong O(log n). Đổi lại put và get là O(log n), không phải O(1) như HashMap." },
   ],
 };

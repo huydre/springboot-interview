@@ -266,19 +266,20 @@ export const deadlock: Lesson = {
           intro: [
             "Ngăn tủ là của **từng thread**, nên chuyển việc sang thread khác (`@Async`, `CompletableFuture.supplyAsync`, executor) là mất dữ liệu: đã chạy, trong `supplyAsync` đọc ra `null`. Log mất `requestId` của MDC, `SecurityContext` không có user.",
             "Spring cũng giữ {{transaction|transaction}} của `@Transactional` trong ThreadLocal (qua `TransactionSynchronizationManager`). Vì vậy code chạy trên thread khác **không nằm trong** transaction đó.",
-            "Cách sửa: dùng `TaskDecorator`, một hook của executor trong Spring. Nó chạy trên thread gọi để chụp MDC và SecurityContext, rồi đặt lại trên thread của pool trước khi task chạy (và dọn khi xong).",
+            "Cách sửa phần metadata: dùng `TaskDecorator`, một hook của executor trong Spring. Nó chạy trên thread gọi để chụp thứ **chỉ đọc** như MDC (`requestId` để ghi log) và thông tin quyền, rồi đặt lại trên thread của pool trước khi task chạy (và dọn khi xong).",
+            "**Transaction thì không chép** (và không nên chép connection hay persistence context sang thread khác). Mô tả cách làm đúng: worker nhận `requestId` để ghi log, rồi gọi một service `@Transactional` qua proxy; transaction đó là của riêng worker, mở và commit độc lập với transaction của thread gọi. Nếu việc ở worker phải chỉ chạy khi giao dịch gọi đã commit, dùng sự kiện sau commit hoặc outbox, đừng giả định hai transaction rollback chung.",
             "Hỏi xoáy: `InheritableThreadLocal` chỉ chép giá trị **lúc thread con được tạo**, nên không giải quyết được với pool. Thread của pool được tạo một lần rồi dùng lại, nên nó giữ giá trị của lần tạo đầu, không phải của request hiện tại.",
           ],
           takeaway: {
             lines: [
-              "Chuyển việc sang thread khác là mất mọi thứ trong ThreadLocal: MDC, SecurityContext, cả transaction. Chép context bằng `TaskDecorator`.",
+              "Chuyển việc sang thread khác là mất mọi thứ trong ThreadLocal: MDC, SecurityContext, cả transaction. `TaskDecorator` truyền được metadata (requestId, quyền), còn worker tự mở transaction riêng, không chép transaction của thread gọi.",
             ],
           },
           quiz: {
             question: "Trong @Transactional, gọi CompletableFuture.supplyAsync(() -> repo.save(x)): save có nằm trong transaction không?",
             options: ["Có", "Không: transaction gắn với thread gọi qua ThreadLocal, thread của pool không có nó", "Chỉ khi dùng virtual thread", "Tuỳ database"],
             answer: 1,
-            explain: "save chạy trong transaction riêng hoặc không có, không rollback theo transaction ngoài.",
+            explain: "Transaction nằm trong ThreadLocal của thread gọi, thread của pool không thấy nó. save chạy trong transaction riêng của worker (nếu repository có @Transactional mặc định) hoặc không trong transaction nào, và không rollback theo transaction ngoài. Chép MDC bằng TaskDecorator không làm worker nhập vào transaction đó.",
           },
         },
       ],
@@ -378,5 +379,13 @@ export const deadlock: Lesson = {
     },
   ],
   modelAnswer:
-    "Deadlock là khi các thread chờ nhau thành vòng; cần đủ 4 điều kiện Coffman, em phá circular wait bằng cách lấy lock theo thứ tự cố định, ví dụ khoá id nhỏ trước, hoặc dùng tryLock có timeout. Khi service treo mà CPU thấp em lấy thread dump bằng jstack, JVM in sẵn đoạn Found one Java-level deadlock; ở DB thì DB tự phát hiện, em update theo thứ tự id và retry transaction. ThreadLocal cho mỗi thread một bản sao, Spring dùng cho SecurityContext, transaction và MDC; vì thread pool tái sử dụng thread nên em luôn remove trong finally, và dùng TaskDecorator để copy context sang thread của @Async. Virtual thread làm việc chờ I/O rẻ hơn: em đo 10 nghìn task chờ 100 ms, pool 200 thread mất 5 giây, virtual thread mất khoảng 170 ms; nhưng không giúp CPU-bound, ở Java 21 tránh chặn trong synchronized vì pinning, và DB pool vẫn là giới hạn thật. Khi chạy nhiều instance em khoá ở DB bằng update có điều kiện hoặc @Version, không dựa vào synchronized.",
+    "Deadlock là khi các thread chờ nhau thành vòng; cần đủ 4 điều kiện Coffman, em phá circular wait bằng cách lấy lock theo thứ tự cố định, ví dụ khoá id nhỏ trước, hoặc dùng tryLock có timeout. Khi service treo mà CPU thấp em lấy thread dump bằng jstack, JVM in sẵn đoạn Found one Java-level deadlock; ở DB thì DB tự phát hiện, em update theo thứ tự id và retry transaction. ThreadLocal cho mỗi thread một bản sao, Spring dùng cho SecurityContext, transaction và MDC; vì thread pool tái sử dụng thread nên em luôn remove trong finally, và dùng TaskDecorator để truyền requestId và quyền sang thread của @Async; transaction thì worker tự mở riêng, không chép. Virtual thread làm việc chờ I/O rẻ hơn: em đo 10 nghìn task chờ 100 ms, pool 200 thread mất 5 giây, virtual thread mất khoảng 170 ms; nhưng không giúp CPU-bound, ở Java 21 tránh chặn trong synchronized vì pinning, và DB pool vẫn là giới hạn thật. Khi chạy nhiều instance em khoá ở DB bằng update có điều kiện hoặc @Version, không dựa vào synchronized.",
+  cards: [
+    { q: "Hai thread lấy hai lock theo thứ tự ngược nhau. Phòng thế nào?", a: "Phá circular wait: mọi nơi lấy lock theo một thứ tự cố định (ví dụ id nhỏ trước). Hoặc dùng tryLock có timeout, không lấy được thì nhả hết rồi thử lại." },
+    { q: "Service treo nhưng CPU thấp. Làm gì trước tiên?", a: "Lấy thread dump bằng jstack. Nếu có vòng chờ lock, JVM in sẵn Found one Java-level deadlock. CPU thấp vì các thread đang chờ, không chạy." },
+    { q: "Dùng ThreadLocal trong thread pool thì phải làm gì?", a: "remove() trong finally. Thread của pool được dùng lại, nên giá trị cũ rò sang request sau và giữ bộ nhớ." },
+    { q: "Việc @Async cần requestId của request gốc để ghi log. Làm thế nào?", a: "TaskDecorator: chụp MDC trên thread gọi rồi đặt lại trên thread worker. InheritableThreadLocal không đủ với pool vì chỉ chép lúc thread được tạo." },
+    { q: "Worker @Async có nằm trong transaction của thread gọi không?", a: "Không, transaction gắn với ThreadLocal của thread gọi. Worker mở transaction riêng qua service @Transactional. Việc chỉ nên chạy sau khi giao dịch gọi đã commit thì dùng sự kiện after-commit hoặc outbox." },
+    { q: "Khi nào virtual thread giúp ích?", a: "Khi tác vụ chờ I/O nhiều. Không giúp việc CPU-bound; ở Java 21 tránh chặn bên trong synchronized vì pinning; DB pool vẫn là giới hạn thật." },
+  ],
 };
