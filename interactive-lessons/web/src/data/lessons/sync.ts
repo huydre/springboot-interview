@@ -231,7 +231,7 @@ export const sync: Lesson = {
           title: "LongAdder: giảm tranh chấp",
           intro: [
             "Ta đã biết mọi thread cùng cộng vào một ô nhớ thì phải chuyền cache line qua lại. Làm sao tránh?",
-            "`LongAdder` chia thành nhiều cell, mỗi thread cộng vào cell riêng nên không tranh một ô, `sum()` mới cộng dồn các cell. Đổi lại `sum()` không phải ảnh chụp nguyên tử: nếu thread khác đang cộng, kết quả có thể thiếu vài lần cộng vừa xảy ra.",
+            "`LongAdder` chia lượt cộng ra nhiều ô đếm (cell) khi có tranh chấp, các thread thường rơi vào ô khác nhau nên ít giành một ô, `sum()` mới cộng dồn các cell. Đổi lại `sum()` không phải ảnh chụp nguyên tử: nếu thread khác đang cộng, kết quả có thể thiếu vài lần cộng vừa xảy ra.",
             "Lần đo này (8 thread × 5 triệu): synchronized 1453 ms, AtomicInteger 1098 ms, LongAdder 114 ms. Thứ hạng giữa synchronized và AtomicInteger **phụ thuộc mức tranh chấp**: với 8 thread nó đổi theo lần đo, còn ở Lab 3 với 100 thread thì AtomicInteger chậm hơn synchronized cả 3 lần. LongAdder luôn nhanh hơn rõ.",
           ],
           takeaway: {

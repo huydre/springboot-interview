@@ -31,7 +31,7 @@ export const labConcurrency: Lesson = {
         "Ba file độc lập trong `labs/java-labs/lab3-concurrency/`, mỗi file có `check(...)` in PASS/FAIL. Bài 1: 100 thread × 10.000 lần `count++`, sửa bằng `synchronized`, `AtomicInteger`, `LongAdder`, mỗi cách 5 vòng, in vòng cuối, số vòng sai và median. Riêng check của dòng `count++` kiểm tra xem kết quả **có sai không**, nên nó in PASS nghĩa là bạn đã tái hiện được lỗi.",
         "`count++` là đọc, cộng, ghi: không nguyên tử, `volatile` cũng không sửa được. Đã đo: `LongAdder` nhanh nhất hoặc gần nhất; `AtomicInteger` **chậm hơn** `synchronized` ở cả 3 lần.",
         "Vì sao `AtomicInteger` chậm: 100 thread cùng tranh **một ô nhớ**, nên CPU phải chuyền cache line chứa biến đó qua lại giữa các core sau mỗi lần cộng. Giải thích đầy đủ (lệnh CPU, cache line) ở bài sync, Phần 5. \"Lock-free luôn nhanh hơn lock\" là sai khi tranh chấp cao.",
-        "`LongAdder` nhanh vì chia thành nhiều cell, mỗi thread cộng vào cell riêng nên không tranh một ô; `sum()` gộp các cell lại (bài sync).",
+        "`LongAdder` nhanh vì khi có tranh chấp nó chia lượt cộng ra nhiều ô đếm (cell), các thread thường rơi vào những ô khác nhau nên ít giành nhau một ô; `sum()` cộng các ô lại (bài sync). Hai thread vẫn có thể rơi vào cùng một ô, giống siêu thị mở nhiều quầy: khách ít phải xếp chung hàng, cuối ca cộng doanh thu các quầy.",
         "Bài sync đo với 8 thread thì `AtomicInteger` lại nhanh hơn `synchronized` ở lần đo đó. Hai kết quả không mâu thuẫn: thứ hạng phụ thuộc **mức tranh chấp**, và 100 thread cùng cộng một biến là tranh chấp cao hơn nhiều so với 8.",
       ],
       widget: "race-runs",
@@ -43,7 +43,7 @@ export const labConcurrency: Lesson = {
       },
       quiz: {
         question: "Vì sao LongAdder nhanh khi nhiều thread cùng cộng?",
-        options: ["Vì dùng lock", "Mỗi thread cộng vào cell riêng, ít tranh chấp; sum() gộp lại", "Vì không thread-safe", "Vì dùng volatile"],
+        options: ["Vì dùng lock", "Chia lượt cộng ra nhiều ô đếm nên ít thread giành cùng một ô; sum() gộp lại", "Vì không thread-safe", "Vì dùng volatile"],
         answer: 1,
         explain: "Đổi lại sum() không phải snapshot nguyên tử.",
       },

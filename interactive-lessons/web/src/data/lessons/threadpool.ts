@@ -236,10 +236,10 @@ export const threadpool: Lesson = {
         ],
       },
       quiz: {
-        question: "newFixedThreadPool(10) có bao giờ dùng tới max không?",
-        options: ["Có, khi queue đầy", "Không: queue LinkedBlockingQueue không giới hạn nên không bao giờ đầy", "Có, khi CPU bận", "Max của nó là vô hạn"],
+        question: "newFixedThreadPool(10) bị gửi 100.000 task chậm cùng lúc. Chuyện gì xảy ra?",
+        options: ["Tạo thêm thread vượt 10 khi queue đầy", "Vẫn chỉ 10 thread, task dồn vào queue không giới hạn và không task nào bị reject", "Ném RejectedExecutionException từ task thứ 11", "Số thread tăng theo số CPU"],
         answer: 1,
-        explain: "Queue không giới hạn thì bước \"queue đầy\" không bao giờ xảy ra: pool không vượt core và không bao giờ reject.",
+        explain: "Factory này đặt core = max = 10 nên không bao giờ có thread thứ 11, và queue LinkedBlockingQueue không giới hạn nên bước \"queue đầy\" không xảy ra: không reject vì quá tải. Đã đo: threads=10, queue=99990. (Reject vẫn xảy ra nếu gửi task sau khi đã gọi shutdown(), nhưng đó là chuyện khác với quá tải.)",
       },
       parts: [
         {

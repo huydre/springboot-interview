@@ -14,11 +14,11 @@ export const equalsHashcode: Lesson = {
   subtitle:
     "== khác equals() thế nào, vì sao 127 == 127 mà 128 != 128, chuyện gì xảy ra khi quên hashCode(), và vì sao không bao giờ so String bằng ==. Mỗi bẫy đều có code chạy thật và một mô phỏng để tự thử.",
   openingQuiz: {
-    question: "Integer m = 128, n = 128; System.out.println(m == n); in ra gì?",
+    question: "Integer m = 128, n = 128; System.out.println(m == n); in ra gì khi chạy JVM với cấu hình mặc định?",
     options: ["true", "false", "Lỗi biên dịch", "Tuỳ JVM, không đoán được"],
     answer: 1,
     explain:
-      "Autoboxing gọi Integer.valueOf(128). Cache chỉ giữ sẵn object cho -128 … 127, nên 128 tạo hai object khác nhau và == so địa chỉ ra false. Với 127 thì true. Đã chạy thật trên JDK 21.",
+      "Autoboxing gọi Integer.valueOf(128). Mặc định cache chỉ giữ sẵn object cho -128 … 127, nên 128 tạo hai object khác nhau và == so địa chỉ ra false. Với 127 thì true. Nhưng đặc tả chỉ bảo đảm khoảng -128 … 127; chạy với -XX:AutoBoxCacheMax=1000 thì 128 == 128 lại ra true. Đã chạy thật cả hai cách trên JDK 21. Vì vậy câu trả lời an toàn trong phỏng vấn là: so wrapper bằng equals().",
   },
   roadmap: [
     "Chặng 1: == và equals(), rồi bẫy Integer cache. So địa chỉ hay so nội dung, và vì sao Long id từ database không được so bằng ==.",
@@ -53,8 +53,9 @@ export const equalsHashcode: Lesson = {
       intro: [
         "Phần 1 nói `==` trên object so địa chỉ. Vậy vì sao hai `Integer` cùng giá trị 127 so bằng `==` lại ra true, còn 128 thì không?",
         "Java tự đổi qua lại giữa kiểu nguyên thuỷ và wrapper. **Autoboxing** là tự bọc `int` thành object `Integer` khi cần object; **unboxing** là chiều ngược lại, tự lấy `int` ra khỏi `Integer`. Ví dụ `Integer boxed = 5;` là autoboxing, `int n = boxed;` là unboxing.",
-        "`Integer x = 127` thực chất gọi `Integer.valueOf(127)` (đó chính là autoboxing). Hàm này trả về object có sẵn trong cache cho các giá trị từ -128 đến 127, nên hai biến cùng trỏ một object. Từ 128 trở đi, mỗi lần gọi tạo object mới.",
-        "`Long`, `Short`, `Byte` cũng cache -128 … 127. Kéo thanh trượt để xem `==` đổi kết quả ở đúng ranh giới.",
+        "`Integer x = 127` thực chất gọi `Integer.valueOf(127)` (đó chính là autoboxing). Hàm này trả về object có sẵn trong cache cho các giá trị từ -128 đến 127, nên hai biến cùng trỏ một object. Với cấu hình mặc định, từ 128 trở đi mỗi lần gọi tạo object mới.",
+        "Khoảng -128 … 127 là thứ duy nhất được đặc tả bảo đảm. Cận trên của `Integer` chỉnh được bằng `-XX:AutoBoxCacheMax` (đã chạy: với `-XX:AutoBoxCacheMax=1000` thì `1000 == 1000` ra true). Nghĩa là kết quả `==` ngoài khoảng đó phụ thuộc cấu hình, không phải thứ code được dựa vào.",
+        "`Long`, `Short`, `Byte` cũng cache -128 … 127 (cố định, `Long` không đổi theo cờ trên). Kéo thanh trượt để xem `==` đổi kết quả ở đúng ranh giới.",
       ],
       widget: "integer-cache",
       widgetTitle: "Kéo giá trị qua ranh giới -128 … 127",
@@ -68,10 +69,10 @@ export const equalsHashcode: Lesson = {
         ],
       },
       quiz: {
-        question: "Integer.valueOf(100) == Integer.valueOf(100) và Integer.valueOf(1000) == Integer.valueOf(1000) lần lượt cho gì?",
-        options: ["true và true", "true và false", "false và false", "false và true"],
+        question: "Hai biến Integer a và b cùng chứa giá trị 1000. Cách so nào cho kết quả đúng trên mọi JVM?",
+        options: ["a == b", "a.equals(b) hoặc Objects.equals(a, b)", "a.hashCode() == b.hashCode() rồi a == b", "(int) a == b chỉ khi a, b khác null, còn lại dùng =="],
         answer: 1,
-        explain: "100 nằm trong cache nên cùng một object (true). 1000 ngoài cache nên hai object khác nhau (false). Đừng bao giờ dựa vào cache: luôn so wrapper bằng equals().",
+        explain: "equals() so giá trị số nên luôn ra true. a == b so địa chỉ: mặc định ra false vì 1000 nằm ngoài cache, nhưng chạy với -XX:AutoBoxCacheMax=1000 thì ra true (đã chạy cả hai trên JDK 21), tức kết quả tuỳ cấu hình. Objects.equals còn an toàn khi một bên là null.",
       },
     },
     {
@@ -331,5 +332,5 @@ new BigDecimal("100").divide(new BigDecimal("3"), 2, RoundingMode.HALF_UP);`,
     },
   ],
   modelAnswer:
-    "== so sánh giá trị trong biến: với primitive là con số, với object là địa chỉ. equals() so nội dung theo cách class định nghĩa, không override thì nó chính là ==. Bẫy hay gặp là Integer cache: -128 đến 127 dùng chung object nên == ra true, 128 thì false, vì vậy em luôn so wrapper như Long id bằng equals. HashMap dùng hashCode để chọn bucket rồi equals để tìm đúng phần tử, nên hai object equals phải cùng hashCode; quên hashCode thì HashSet chứa trùng và contains trả false. Em dùng record hoặc để IDE sinh cả hai. String là immutable và literal nằm trong String pool, nhưng kết quả == phụ thuộc chuỗi tạo lúc compile hay runtime, nên em luôn so String bằng equals, và dùng StringBuilder khi nối trong vòng lặp.",
+    "== so sánh giá trị trong biến: với primitive là con số, với object là địa chỉ. equals() so nội dung theo cách class định nghĩa, không override thì nó chính là ==. Bẫy hay gặp là Integer cache: -128 đến 127 dùng chung object nên == ra true, còn 128 với cấu hình mặc định ra false (cận trên chỉnh được bằng cờ JVM), vì vậy em luôn so wrapper như Long id bằng equals. HashMap dùng hashCode để chọn bucket rồi equals để tìm đúng phần tử, nên hai object equals phải cùng hashCode; quên hashCode thì HashSet chứa trùng và contains trả false. Em dùng record hoặc để IDE sinh cả hai. String là immutable và literal nằm trong String pool, nhưng kết quả == phụ thuộc chuỗi tạo lúc compile hay runtime, nên em luôn so String bằng equals, và dùng StringBuilder khi nối trong vòng lặp.",
 };
