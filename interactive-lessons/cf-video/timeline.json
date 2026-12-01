@@ -3,60 +3,60 @@
     "id": "hook",
     "chapter": "Mở đầu",
     "start": 0.0,
-    "end": 15.62
+    "end": 26.591
   },
   {
     "id": "why",
     "chapter": "01 · Vì sao cần CompletableFuture",
-    "start": 15.62,
-    "end": 33.25
+    "start": 26.591,
+    "end": 48.953
   },
   {
     "id": "pool",
     "chapter": "02 · supplyAsync và executor riêng",
-    "start": 33.25,
-    "end": 55.52
+    "start": 48.953,
+    "end": 76.361
   },
   {
     "id": "chain",
     "chapter": "03 · thenApply, thenCompose, thenCombine",
-    "start": 55.52,
-    "end": 79.07
+    "start": 76.361,
+    "end": 106.715
   },
   {
     "id": "allany",
     "chapter": "04 · allOf và anyOf",
-    "start": 79.07,
-    "end": 99.1
+    "start": 106.715,
+    "end": 131.378
   },
   {
     "id": "errors",
     "chapter": "05 · Xử lý lỗi",
-    "start": 99.1,
-    "end": 119.21
+    "start": 131.378,
+    "end": 156.231
   },
   {
     "id": "timeout",
     "chapter": "06 · Timeout",
-    "start": 119.21,
-    "end": 138.44
+    "start": 156.231,
+    "end": 192.59
   },
   {
     "id": "joinget",
     "chapter": "07 · join() vs get()",
-    "start": 138.44,
-    "end": 157.75
+    "start": 192.59,
+    "end": 215.927
   },
   {
     "id": "dash",
     "chapter": "08 · Dashboard gộp 2 service",
-    "start": 157.75,
-    "end": 188.13
+    "start": 215.927,
+    "end": 252.318
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 188.13,
-    "end": 206.57
+    "start": 252.318,
+    "end": 275.827
   }
 ]

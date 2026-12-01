@@ -1,9 +1,12 @@
 {
   "name": "completable-future",
   "slug": "completablefuture",
-  "theme": "mono",
+  "theme": "neon",
+  "pace": true,
   "overview_poster_at": 14.9,
-  "must_hear": ["heap|hip"],
+  "must_hear": [
+    "heap|hip"
+  ],
   "chapters": {
     "hook": "Mở đầu",
     "why": "01 · Vì sao cần CompletableFuture",

@@ -7,7 +7,7 @@ export const completablefuture: Lesson = {
   crumb: "CompletableFuture",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
   videoDir: "/videos/completable-future",
-  videoVersion: "01520392",
+  videoVersion: "37af10a8",
   scenes: timeline as Scene[],
   title: "CompletableFuture: gọi song song, timeout và fallback",
   subtitle:
