@@ -1,9 +1,12 @@
 {
   "name": "threadpool-executor",
   "slug": "threadpool",
-  "theme": "mono",
+  "theme": "neon",
+  "pace": true,
   "overview_poster_at": 13.4,
-  "must_hear": ["heap|hip"],
+  "must_hear": [
+    "heap|hip"
+  ],
   "chapters": {
     "hook": "Mở đầu",
     "why": "01 · Vì sao cần thread pool",

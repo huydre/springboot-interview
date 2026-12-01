@@ -8,7 +8,7 @@ export const jvm: Lesson = {
   crumb: "JVM Memory & GC",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
   videoDir: "/videos/jvm-memory-gc",
-  videoVersion: "3d910865",
+  videoVersion: "2d5b8b30",
   scenes: timeline as Scene[],
   title: "JVM Memory & GC: bộ nhớ chia thế nào, GC dọn ra sao",
   subtitle:

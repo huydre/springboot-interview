@@ -8,7 +8,7 @@ export const threadpool: Lesson = {
   crumb: "ThreadPoolExecutor",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
   videoDir: "/videos/threadpool-executor",
-  videoVersion: "76d7e187",
+  videoVersion: "9963588a",
   scenes: timeline as Scene[],
   title: "ThreadPoolExecutor: core → queue → max → reject",
   subtitle:
