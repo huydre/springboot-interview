@@ -46,11 +46,19 @@ def run(*args, cwd=None, env=None):
     subprocess.run([str(a) for a in args], cwd=cwd or ROOT or BASE, env=env, check=True)
 
 
+# Heavy steps (TTS and render) run on the render machine by default so this Mac stays free.
+# LOCAL_TTS=1 / LOCAL_RENDER=1 bring a step back here; RENDER_HOST / RENDER_KEY pick another machine.
+os.environ.setdefault("RENDER_HOST", "tuantechla@100.120.33.22")
+os.environ.setdefault("RENDER_KEY", str(Path.home() / ".ssh" / "id_ed25519_lesson_render"))
+
+
 def tts_python():
-    """VIENEU_PYTHON wins; otherwise the env made by `setup`."""
+    """VIENEU_PYTHON wins; then the render machine (remote_tts.py); LOCAL_TTS=1 uses the env made by `setup`."""
     explicit = os.environ.get("VIENEU_PYTHON")
     if explicit:
         return explicit
+    if os.environ.get("LOCAL_TTS") != "1":
+        return str(KIT / "remote_tts.py")
     local = TTS_ENV / "bin" / "python"
     return str(local) if local.exists() else None
 
@@ -93,6 +101,10 @@ def snapshot(at):
 
 def render():
     (ROOT / "renders").mkdir(exist_ok=True)
+    if os.environ.get("LOCAL_RENDER") != "1":
+        # render-remote.sh copies the MP4 back to the same renders/<name>.mp4 that publish reads.
+        run(KIT / "render-remote.sh", ROOT.name, cwd=KIT.parent)
+        return
     run("npx", "--yes", HYPERFRAMES, "render", "-o", f"renders/{CFG['name']}.mp4")
 
 
@@ -163,6 +175,7 @@ def publish():
 VOICE_FLAG = 0.85         # beats below this get re-voiced or a human listen (0.8 let "ArrayList" heard as "Aurelis" pass)
 LOUDNESS_RANGE = (-20.0, -13.0)  # integrated LUFS considered comfortable for spoken web video
 MAX_SILENCE = 1.9         # planned scene gap + beat gap is 1.25 s, plus up to ~0.3 s of silence inside the TTS takes
+MAX_SILENCE_PACED = 2.6   # paced projects: beat gap 0.8 + scene gap 1.2 s, plus the same slack
 MAX_FREEZE = 3.0          # natural stills measured ≤ 1.8 s; longer means the render dropped frames
 
 
@@ -218,8 +231,9 @@ def qc_render():
         print("render: no render yet, skipped")
         return []
     problems = []
+    max_silence = MAX_SILENCE_PACED if CFG.get("pace") else MAX_SILENCE
     log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(src), "-af",
-                          f"ebur128=peak=true,silencedetect=noise=-45dB:d={MAX_SILENCE}", "-f", "null", "-"],
+                          f"ebur128=peak=true,silencedetect=noise=-45dB:d={max_silence}", "-f", "null", "-"],
                          capture_output=True, text=True).stderr
     lufs = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
     peak = float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", log)[-1])

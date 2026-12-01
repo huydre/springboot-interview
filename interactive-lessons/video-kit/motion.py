@@ -55,6 +55,51 @@ def COMET(id_, d=0.0, dur=0.8):
     return dict(a="comet", sel=f"#{id_}", d=d, dur=dur)
 
 
+def FLY(sel, dx, dy, d=0.0, dur=0.7, stagger=0.0):
+    """Element travels into its authored place from (dx, dy) px away, e.g. a task chip flying from the caller to a slot."""
+    return dict(a="fly", sel=sel, dx=dx, dy=dy, d=d, dur=dur, stagger=stagger)
+
+
+def TINT(sel, colour, d=0.0, dur=0.8):
+    """Retint a toned element (card rim, icon, wire) by tweening its --tone, e.g. red problem -> blue fixed."""
+    return dict(a="to", sel=sel, props={"--tone": colour}, d=d, dur=dur, ease="power2.inOut")
+
+
+TONE_HEX = dict(cyan="#5b8cff", green="#3ee08f", red="#ff4f6d", amber="#ffb547", violet="#a879ff")
+
+
+_TIMING = {}
+
+
+def use_timing(scenes_file):
+    """Load measured take lengths (<project>/.tts/beats.json) so cue() can place an action on a word."""
+    beats = Path(scenes_file).parent / ".tts" / "beats.json"
+    if beats.exists():
+        for b in json.loads(beats.read_text(encoding="utf-8")):
+            # beats.json holds the paced length when pacing is on; cue() works on the raw take, so prefer the raw file
+            raw = Path(b["wav"].replace("-p1.wav", ".wav"))
+            _TIMING[b["spoken"]] = _raw_len(raw) or b["d"]
+
+
+def _raw_len(path):
+    try:
+        import wave
+        with wave.open(str(path)) as w:
+            return w.getnframes() / w.getframerate()
+    except Exception:
+        return None
+
+
+def cue(spoken, phrase, lead=0.0):
+    """Seconds into the raw take where `phrase` starts (character share of the measured length; 16.5 chars/s before
+    the first build). The build moves the result onto the paced take, so authors only ever think in words."""
+    i = spoken.find(phrase)
+    if i < 0:
+        raise ValueError(f"cue: {phrase!r} not in {spoken!r}")
+    total = _TIMING.get(spoken, len(spoken) / 16.5)
+    return round(max(0.0, i / len(spoken) * total + lead), 2)
+
+
 def LIGHT(sel, d=0.0):
     """Light up gnode()s: the glow layer pops in, like a circuit node receiving the pulse."""
     return dict(a="light", sel=sel, d=d)
@@ -199,6 +244,39 @@ def ARROW(id_, d=0.0, dur=0.7):
     return [DRAW(f"#{id_}-p", d, dur), IN(f"#{id_}-h", "pop", d + dur - 0.05, 0.25), FLOW(f"#{id_}-f", d + dur)]
 
 
+def nicon(id_, x, y, name, label="", tone="cyan", size=110):
+    """Neon line icon with a small uppercase label under it (GATEWAY, SERVER...)."""
+    lab = f'<div class="nl">{esc(label)}</div>' if label else ""
+    return el(id_, x, y, size, None, icon(name, size) + lab, f"nico {tone} r")
+
+
+def bignum(id_, x, y, w, value, label="", tone="cyan"):
+    """Hero number with a pill label under it ("200,000,000 / MONTHLY USERS")."""
+    lab = f'<div class="bl">{esc(label)}</div>' if label else ""
+    return el(id_, x, y, w, None, f'<div class="bv">{esc(value)}</div>{lab}', f"bignum {tone} r")
+
+
+def slot(id_, x, y, w, h, tone="cyan", label="", dashed=False):
+    """Empty place holder (thread seat, queue cell) with an optional caption under it."""
+    lab = f'<span class="sl">{esc(label)}</span>' if label else ""
+    return el(id_, x, y, w, h, lab, f"slot {tone} r" + (" dash" if dashed else ""))
+
+
+def task(id_, x, y, n, tone="cyan", size=58):
+    return el(id_, x, y, size, size, esc(str(n)), f"task {tone} r")
+
+
+def zone(id_, x, y, w, h, label, tone="cyan", dashed=False):
+    """Labelled region (THREAD POOL, QUEUE, REJECT) drawn as a faint neon frame."""
+    return el(id_, x, y, w, h, f'<span class="zl">{esc(label)}</span>', f"zone {tone} r" + (" dash" if dashed else ""))
+
+
+def mood(id_, tone, x=960, y=-120, size=1500):
+    """Overhead light that colours the whole frame (put it in the scene's hud so the camera does not move it).
+    Fade one in over another to say "problem" (red) or "fixed" (blue/green)."""
+    return el(id_, x - size // 2, y - size // 2, size, size, "", f"mood {tone} r")
+
+
 ICONS = {
     "lock": '<rect x="14" y="28" width="36" height="28" rx="5"/><path d="M21 28v-8a11 11 0 0 1 22 0v8"/><circle cx="32" cy="42" r="3"/>',
     "tree": '<rect x="24" y="6" width="16" height="12" rx="3"/><rect x="6" y="44" width="16" height="12" rx="3"/><rect x="42" y="44" width="16" height="12" rx="3"/><path d="M32 18v12M14 44V30h36v14"/>',
@@ -215,8 +293,29 @@ ICONS = {
 }
 
 
+# Lucide icons (ISC, video-kit/lucide/LICENSE): consistent 24-grid line icons. Short aliases keep scenes readable.
+LUCIDE_DIR = Path(__file__).resolve().parent / "lucide"
+LUCIDE_ALIAS = dict(gear="cog", db="database", bolt="zap", xmark="circle-x", check="circle-check", bank="landmark",
+                    queue="list-ordered", thread="cog", phone="smartphone", panel="sliders-horizontal")
+
+
+def lucide(name):
+    """Inner markup of a Lucide icon (its <path>/<circle>/... children), or None when there is no such file."""
+    f = LUCIDE_DIR / f"{LUCIDE_ALIAS.get(name, name)}.svg"
+    if not f.exists():
+        return None
+    body = f.read_text(encoding="utf-8")
+    return body[body.index(">", body.index("<svg")) + 1:body.rindex("</svg>")].strip()
+
+
 def icon(name, size=64):
-    return f'<svg class="ico" viewBox="0 0 64 64" width="{size}" height="{size}">{ICONS[name]}</svg>'
+    """Hand-drawn 64-grid icons (older videos) win by name; anything else is looked up in Lucide."""
+    if name in ICONS:
+        return f'<svg class="ico" viewBox="0 0 64 64" width="{size}" height="{size}">{ICONS[name]}</svg>'
+    inner = lucide(name)
+    if inner is None:
+        raise KeyError(f"icon {name!r}: not a built-in icon and no video-kit/lucide/{name}.svg")
+    return f'<svg class="ico lu" viewBox="0 0 24 24" width="{size}" height="{size}">{inner}</svg>'
 
 
 def win(title):

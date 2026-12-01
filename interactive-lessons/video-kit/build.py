@@ -13,7 +13,10 @@ import os
 import re
 import subprocess
 import sys
+import wave
 from pathlib import Path
+
+import numpy as np
 
 import sfx
 
@@ -22,6 +25,10 @@ ROOT = TTS_DIR = ASSETS = None      # set per project by build()
 VOICE = "Hải Đăng"                 # VieNeu-TTS preset voice
 SAMPLE_RATE = 48000
 BEAT_GAP, SCENE_GAP, LEAD_IN = 0.35, 0.9, 0.6
+# Unhurried pacing: a viewer needs a moment after each sentence to take in what just appeared on screen.
+# TTS takes are slowed slightly and the pauses at sentence and clause ends are lengthened. video.json "pace": true
+# turns it on per project (pilot); off keeps the old tight timing so a rebuild matches the published render.
+PACE = dict(version=1, beat_gap=0.8, scene_gap=1.2, sentence=0.8, clause=0.4, stretch=1.06)
 
 
 # ---------------------------------------------------------------- voiceover
@@ -61,6 +68,70 @@ def silence(seconds):
         sh("ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"anullsrc=r={SAMPLE_RATE}:cl=mono",
            "-t", f"{seconds:.2f}", str(p))
     return p
+
+
+def quiet_runs(x, sr, thr_db=-40.0, frame=0.01, min_len=0.12):
+    """Internal pauses of a take as (start s, length s), leading and trailing silence excluded."""
+    n = int(sr * frame)
+    m = len(x) // n
+    db = 20 * np.log10(np.sqrt((x[:m * n].reshape(m, n) ** 2).mean(1)) + 1e-9)
+    quiet, runs, i = db < thr_db, [], 0
+    while i < m:
+        if quiet[i]:
+            j = i
+            while j < m and quiet[j]:
+                j += 1
+            if i > 0 and j < m and (j - i) * frame >= min_len:
+                runs.append((i * frame, (j - i) * frame))
+            i = j
+        else:
+            i += 1
+    return runs
+
+
+def pause_targets(text, runs):
+    """How long each detected pause should become. Pauses are matched to punctuation in order when the counts agree;
+    otherwise the longest ones are taken as the sentence ends."""
+    marks = re.findall(r"[.?!:;,](?=\s)", text.strip())
+    if len(marks) == len(runs):
+        return [PACE["sentence"] if mk in ".?!:;" else PACE["clause"] for mk in marks]
+    ends = len(re.findall(r"[.?!:;](?=\s)", text.strip()))
+    longest = set(sorted(range(len(runs)), key=lambda k: -runs[k][1])[:ends])
+    return [PACE["sentence"] if k in longest else PACE["clause"] for k in range(len(runs))]
+
+
+def paced(wav, text):
+    """A slower copy of one take plus the map from original to new seconds, both cached next to the take.
+
+    Pauses at sentence ends grow to PACE["sentence"], clause pauses to PACE["clause"] (silence is inserted in the
+    middle of the existing pause, so no syllable is cut), then the whole take is time-stretched without pitch change.
+    remap(t) moves an action delay authored against the original take onto the same word of the slower one."""
+    tag = f"-p{PACE['version']}"
+    out, meta = wav.with_name(wav.stem + tag + ".wav"), wav.with_name(wav.stem + tag + ".json")
+    if not (out.exists() and meta.exists()):
+        with wave.open(str(wav)) as w:
+            sr, x = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), np.int16)
+        runs = quiet_runs(x.astype(np.float32) / 32768, sr)
+        pieces, inserts, pos = [], [], 0
+        for (s, d), target in zip(runs, pause_targets(text, runs)):
+            extra = max(0.0, target - d)
+            cut = int((s + d / 2) * sr)
+            pieces += [x[pos:cut], np.zeros(int(extra * sr), np.int16)]
+            inserts.append((s + d / 2, extra))
+            pos = cut
+        pieces.append(x[pos:])
+        tmp = out.with_name(out.stem + ".gaps.wav")
+        with wave.open(str(tmp), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(sr)
+            w.writeframes(np.concatenate(pieces).tobytes())
+        sh("rubberband", "-3", "-q", "-t", str(PACE["stretch"]), str(tmp), str(out))
+        tmp.unlink()
+        meta.write_text(json.dumps(dict(inserts=inserts, stretch=PACE["stretch"])))
+    m = json.loads(meta.read_text())
+
+    def remap(t):
+        return round((t + sum(e for at, e in m["inserts"] if at <= t)) * m["stretch"], 2)
+    return out, remap
 
 
 # ---------------------------------------------------------------- motion -> GSAP
@@ -120,19 +191,35 @@ def sfx_events(a, t):
         return [] if THEME == "berry" else [(at, "sweep", a["dur"])]
     if kind == "light":
         return [(at, "tick", None)]
+    if kind == "fly":
+        return [(at + a["dur"] * 0.8, "tick", None)]
     return []
+
+
+# Neon theme reveals: calm, no overshoot. Everything settles from a little blur and scale, like the reference channel.
+SOFT_IN = {
+    "pop": ("{opacity: 0, scale: 0.94, filter: 'blur(8px)'}", "{opacity: 1, scale: 1, filter: 'blur(0px)', ease: 'power3.out'}"),
+    "zoomin": ("{opacity: 0, scale: 1.06, filter: 'blur(10px)'}", "{opacity: 1, scale: 1, filter: 'blur(0px)', ease: 'power3.out'}"),
+    "stamp": ("{opacity: 0, scale: 0.96, filter: 'blur(6px)'}", "{opacity: 1, scale: 1, filter: 'blur(0px)', ease: 'power3.out'}"),
+    "glowin": ("{opacity: 0, scale: 1.04, filter: 'blur(12px)'}", "{opacity: 1, scale: 1, filter: 'blur(0px)', ease: 'power3.out'}"),
+    "up": ("{opacity: 0, y: 18, filter: 'blur(6px)'}", "{opacity: 1, y: 0, filter: 'blur(0px)', ease: 'power3.out'}"),
+    "left": ("{opacity: 0, x: -28, filter: 'blur(6px)'}", "{opacity: 1, x: 0, filter: 'blur(0px)', ease: 'power3.out'}"),
+    "right": ("{opacity: 0, x: 28, filter: 'blur(6px)'}", "{opacity: 1, x: 0, filter: 'blur(0px)', ease: 'power3.out'}"),
+}
 
 
 def action_js(sid, a, t, end):
     t = round(t + a.get("d", 0), 3)
     kind = a["a"]
     if kind == "in":
-        frm, to = IN_FROM[a["kind"]]
+        frm, to = (SOFT_IN if THEME == "neon" else {}).get(a["kind"]) or IN_FROM[a["kind"]]
+        if THEME == "neon":
+            a = dict(a, dur=max(a["dur"], 0.7))
         extra = f"duration: {a['dur']}" + (f", stagger: {a['stagger']}" if a.get("stagger") else "")
         return f'tl.fromTo("{scope(sid, a["sel"])}", {frm}, {merge(to, extra)}, {t});'
     if kind == "out":
         return f'tl.to("{scope(sid, a["sel"])}", {merge(OUT_TO[a["kind"]], "duration: " + str(a["dur"]))}, {t});'
-    if kind == "type" and THEME in ("berry", "mono"):
+    if kind == "type" and THEME in ("berry", "mono", "neon"):
         # Letters surface from a soft blur one by one, then a light band sweeps across the line.
         sel = scope(sid, a["sel"])
         each = round(max(a["each"], 0.022), 3)
@@ -155,6 +242,10 @@ def action_js(sid, a, t, end):
             # Chapter card: slow camera dolly into the headline.
             js += f' tl.fromTo("{scope(sid, a["sel"], " .kin")}", {{scale: 0.94}}, {{scale: 1.04, duration: 3.4, ease: "sine.out"}}, {t});'
         return js
+    if kind == "fly":
+        extra = f"duration: {a['dur']}" + (f", stagger: {a['stagger']}" if a.get("stagger") else "")
+        return (f'tl.fromTo("{scope(sid, a["sel"])}", {{opacity: 0, x: {a["dx"]}, y: {a["dy"]}, scale: 0.85}}, '
+                f'{{opacity: 1, x: 0, y: 0, scale: 1, ease: "power3.out", {extra}}}, {t});')
     if kind == "draw":
         return (f'tl.fromTo("{scope(sid, a["sel"])}", {{attr: {{"stroke-dashoffset": 1}}, opacity: 0}}, '
                 f'{{attr: {{"stroke-dashoffset": 0}}, opacity: 1, duration: {a["dur"]}, ease: "power2.inOut"}}, {t});')
@@ -191,7 +282,7 @@ def action_js(sid, a, t, end):
     if kind == "shake":
         return f'tl.to("{scope(sid, a["sel"])}", {{keyframes: {{x: [0, -10, 8, -5, 3, 0]}}, duration: 0.4}}, {t});'
     if kind == "to":
-        props = ", ".join(f"{k}: {json.dumps(v)}" for k, v in a["props"].items())
+        props = ", ".join(f"{k if k.isidentifier() else json.dumps(k)}: {json.dumps(v)}" for k, v in a["props"].items())
         return f'tl.to("{scope(sid, a["sel"])}", {{{props}, duration: {a["dur"]}, ease: "{a["ease"]}"}}, {t});'
     raise ValueError(kind)
 
@@ -211,6 +302,11 @@ AMBIENTS = {  # theme -> [(id, x, y, size, colour)] soft colour pools behind eve
         ("amb-t", 700, 260, 1600, "rgba(255, 255, 255, 0.26)"),
         ("amb-a", 1100, 560, 1100, "rgba(225, 230, 240, 0.20)"),
         ("amb-v", -420, -460, 1100, "rgba(110, 150, 255, 0.07)"),
+    ],
+    "neon": [  # one cool spotlight from the top, a faint violet pool low left, a hint of teal right
+        ("amb-t", 260, -900, 1400, "rgba(84, 104, 255, 0.18)"),
+        ("amb-a", -500, 520, 1100, "rgba(120, 70, 255, 0.05)"),
+        ("amb-v", 1300, 380, 1000, "rgba(40, 160, 220, 0.03)"),
     ],
 }
 THEME = "dark"                     # from video.json "theme"; "berry" also loads themes/berry.css
@@ -249,21 +345,26 @@ def build(root):
         raise SystemExit(f"unknown theme {THEME!r}; known: {', '.join(AMBIENTS)}")
     SCENES = load_scenes(ROOT)
     synth_all([spoken for sc in SCENES for spoken, _, _ in sc["beats"]])
+    pace = config.get("pace", False)
+    beat_gap, scene_gap = (PACE["beat_gap"], PACE["scene_gap"]) if pace else (BEAT_GAP, SCENE_GAP)
     t, parts, timeline = LEAD_IN, [silence(LEAD_IN)], []
     for sc in SCENES:
-        start, beats = t - (LEAD_IN if not timeline else SCENE_GAP / 2), []
+        start, beats = t - (LEAD_IN if not timeline else scene_gap / 2), []
         for spoken, caption, actions in sc["beats"]:
             wav = tts_path(spoken)
+            if pace:
+                wav, remap = paced(wav, spoken)
+                actions = [dict(a, d=remap(a.get("d", 0))) for a in actions]
             d = duration(wav)
             beats.append(dict(t=round(t, 3), d=round(d, 3), cap=caption, spoken=spoken, wav=str(wav), actions=actions))
             last = max((x.get("d", 0) + x.get("dur", 0.5) for x in actions), default=0)
-            if last > d + BEAT_GAP:  # motion still running after the narration moved on
+            if last > d + beat_gap:  # motion still running after the narration moved on
                 print(f"warning: {sc['id']} beat ends {last:.2f}s but its audio is {d:.2f}s: {spoken[:50]}")
-            parts += [wav, silence(BEAT_GAP)]
-            t += d + BEAT_GAP
-        parts.append(silence(SCENE_GAP))
-        t += SCENE_GAP
-        timeline.append(dict(sc, start=round(start, 3), end=round(t - SCENE_GAP / 2, 3), beats=beats))
+            parts += [wav, silence(beat_gap)]
+            t += d + beat_gap
+        parts.append(silence(scene_gap))
+        t += scene_gap
+        timeline.append(dict(sc, start=round(start, 3), end=round(t - scene_gap / 2, 3), beats=beats))
     total = round(t + 0.6, 3)
     timeline[-1]["end"] = total
     ASSETS.mkdir(exist_ok=True)
@@ -271,7 +372,7 @@ def build(root):
     lst.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
     sh("ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
        str(ASSETS / "voice.wav"))
-    events = [(sc["start"] - 0.12, "whoosh", None) for sc in timeline[1:]]
+    events = [] if THEME == "neon" else [(sc["start"] - 0.12, "whoosh", None) for sc in timeline[1:]]
     for sc in timeline:
         for bt in sc["beats"]:
             for a in bt["actions"]:
@@ -316,14 +417,25 @@ def render_html(timeline, total):
         sid, s0, s1 = sc["id"], sc["start"], sc["end"]
         ww, wh = sc["world"]
         scenes.append(f'<section class="clip scene" id="sc-{sid}" data-start="{s0}" data-duration="{round(s1 - s0, 3)}" '
-                      f'data-track-index="1"><div class="cam" style="width:{ww}px;height:{wh}px">{sc["cam"]}</div>'
+                      f'data-track-index="1"><div class="drift"><div class="cam" style="width:{ww}px;height:{wh}px">{sc["cam"]}</div></div>'
                       f'{sc["hud"]}<i class="whip"></i></section>')
-        if s0 > 0:  # a comet streak whips across at the cut (sound: whoosh)
-            js.append(f'tl.fromTo("#sc-{sid} .whip", {{x: -900, opacity: 1}}, {{x: 2300, opacity: 0.0, duration: 0.7, ease: "power2.in"}}, {round(s0 - 0.2, 3)});')
-        js.append(f'tl.fromTo("#sc-{sid}", {{opacity: 0, scale: 1.02, filter: "blur(6px)"}}, '
-                  f'{{opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.6, ease: "power2.out"}}, {s0});')
-        js.append(f'tl.to("#sc-{sid}", {{opacity: 0, filter: "blur(4px)", duration: 0.4, '
-                  f'ease: "power1.in"}}, {round(s1 - 0.4, 3)});')
+        if THEME == "neon":
+            # Camera never stands still: a slow push-in with a slight lateral drift across the whole scene, under any
+            # authored FOCUS moves (those move .cam, this moves its parent). Cuts are a soft blur-dissolve.
+            dur = round(s1 - s0, 3)
+            dx = 18 if len(scenes) % 2 else -18
+            js.append(f'tl.fromTo("#sc-{sid} .drift", {{scale: 1, x: 0}}, {{scale: 1.045, x: {dx}, duration: {dur}, ease: "sine.inOut"}}, {s0});')
+            js.append(f'tl.fromTo("#sc-{sid}", {{opacity: 0, scale: 1.035, filter: "blur(10px)"}}, '
+                      f'{{opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.9, ease: "power2.out"}}, {s0});')
+            js.append(f'tl.to("#sc-{sid}", {{opacity: 0, scale: 0.985, filter: "blur(8px)", duration: 0.6, '
+                      f'ease: "power1.in"}}, {round(s1 - 0.6, 3)});')
+        else:
+            if s0 > 0:  # a comet streak whips across at the cut (sound: whoosh)
+                js.append(f'tl.fromTo("#sc-{sid} .whip", {{x: -900, opacity: 1}}, {{x: 2300, opacity: 0.0, duration: 0.7, ease: "power2.in"}}, {round(s0 - 0.2, 3)});')
+            js.append(f'tl.fromTo("#sc-{sid}", {{opacity: 0, scale: 1.02, filter: "blur(6px)"}}, '
+                      f'{{opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.6, ease: "power2.out"}}, {s0});')
+            js.append(f'tl.to("#sc-{sid}", {{opacity: 0, filter: "blur(4px)", duration: 0.4, '
+                      f'ease: "power1.in"}}, {round(s1 - 0.4, 3)});')
         for b in sc["beats"]:
             cap = html.escape(b["cap"]).replace("`", "")
             caps.append(f'<div class="clip cap" data-start="{b["t"]}" data-duration="{round(b["d"] + 0.3, 3)}" '
