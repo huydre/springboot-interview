@@ -273,7 +273,8 @@ SCENES = [
              "Proxy.newProxyInstance(loader, new Class<?>[]{Service.class},\n"
              "  (proxy, m, args) -> {\n"
              "    if (!user.admin()) throw new SecurityException(...);\n"
-             "    return m.invoke(real, args);\n"
+             "    try { return m.invoke(real, args); }\n"
+             "    catch (InvocationTargetException e) { throw e.getCause(); }\n"
              "  });", "violet", 30),
         tag("pd-r1", 110, 640, 760, 90, "admin: load(7) → row-7", "green", 32),
         bigerr("pd-r2", 910, 640, 900, "✕ binh: SecurityException: binh cannot call load", 32),
@@ -289,8 +290,8 @@ SCENES = [
         B("Proxy tĩnh phải viết tay một class cho mỗi interface, thêm method vào Service là phải viết thêm ở từng proxy. Proxy động thì handler không đổi.",
           "Tĩnh: một class mỗi interface. Động: một handler.",
           lambda w: [OUT("#pd-rule", "blur", 0, 0.4), *shrink("pd", 0), IN("#pd-s", "right", 0.5), IN("#pd-d", "left", w("Proxy động thì"))]),
-        B("Handler là một lambda. Mỗi lần client gọi bất kỳ method nào, lambda chạy. Nếu user không phải admin thì ném lỗi, còn không thì invoke đúng method đó trên object thật.",
-          "Handler: kiểm tra quyền, rồi m.invoke(real, args).",
+        B("Handler là một lambda. Nếu user không phải admin thì ném lỗi, còn không thì invoke trên object thật. Bắt Invocation Target Exception rồi ném cause để giữ lỗi nghiệp vụ. Checked vẫn phải khai báo trên interface.",
+          "Handler kiểm quyền; mở InvocationTargetException, giữ hợp đồng lỗi.",
           lambda w: [OUT(S("pd-s", "pd-d"), "blur", 0, 0.5), IN("#pd-code", "up", 0.6), PULSE("#pd-code", w("Nếu user")), PULSE("#pd-code", w("invoke"))]),
         B("Chạy thật: admin gọi load bảy nhận row bảy. User binh nhận Security Exception: binh cannot call load. Và Proxy is Proxy Class cho true.",
           "admin: row-7. binh: SecurityException.",
@@ -457,8 +458,8 @@ SCENES = [
              "}", "violet", 32),
         note("fw-sh", 110, 670, 1700, "Chữ h ở vị trí 0 và 12 dùng cùng một Glyph.\nMỗi Placed chỉ giữ một tham chiếu và một số.", "green", 38),
         tag("fw-j1", 110, 600, 800, 100, "valueOf(127) == valueOf(127) → true", "cyan", 30),
-        tag("fw-j2", 960, 600, 850, 100, "valueOf(128) == valueOf(128) → false", "cyan", 30),
-        tag("fw-j3", 110, 730, 1700, 90, "cache -128 đến 127. String pool cũng là một flyweight", "violet", 30),
+        tag("fw-j2", 960, 600, 850, 100, "valueOf(128): == false (cache mặc định)", "cyan", 30),
+        tag("fw-j3", 110, 730, 1700, 90, "Ngoài -128..127: không dựa vào ==. String pool cũng là flyweight", "violet", 30),
         take("fw", "Phần dùng chung phải bất biến", "sửa ở một nơi sẽ đổi mọi nơi đang dùng chung"),
         wires(arrow("fw-w1", [(155, 375), (170, 595)], "violet"), arrow("fw-w2", [(1355, 375), (180, 595)], "violet", True)),
     ]), beats=[
@@ -476,9 +477,9 @@ SCENES = [
           "Glyph bất biến, dùng chung qua pool.",
           lambda w: [OUT(S(*[f"fw-g{i}" for i in range(17)], *[f"fw-p{i}" for i in range(8)], "fw-ok") + ", " + AR("fw-w1", "fw-w2"), "blur", 0, 0.5), IN("#fw-code", "up", 0.6),
                      PULSE("#fw-code", w("Glyph là")), PULSE("#fw-code", w("Vị trí")), PULSE("#fw-code", w("compute")), IN("#fw-sh", "up", w("Vị trí") + 1.0)]),
-        B("Trong JDK, Integer value Of một trăm hai mươi bảy hai lần cho true, còn một trăm hai mươi tám cho false, vì cache chỉ từ âm một trăm hai mươi tám đến một trăm hai mươi bảy. String pool cũng là một flyweight.",
-          "Integer cache và String pool.",
-          lambda w: [OUT("#fw-code, #fw-sh", "blur", 0, 0.4), IN("#fw-j1", "right", w("một trăm hai mươi bảy hai")), IN("#fw-j2", "left", w("còn một trăm")), IN("#fw-j3", "up", w("vì cache"))]),
+        B("Trong JDK, Integer value Of một trăm hai mươi bảy hai lần cho true, còn một trăm hai mươi tám cho false với cache mặc định. Cận trên cache có thể tăng, nên ngoài khoảng bảo đảm đừng dựa vào hai dấu bằng. String pool cũng là một flyweight.",
+          "Integer: 128 == 128 false với cache mặc định; ngoài -128..127 đừng dựa vào ==.",
+          lambda w: [OUT("#fw-code, #fw-sh", "blur", 0, 0.4), IN("#fw-j1", "right", w("một trăm hai mươi bảy hai")), IN("#fw-j2", "left", w("còn một trăm")), IN("#fw-j3", "up", w("Cận trên"))]),
         B("Nhớ rằng phần dùng chung phải bất biến. Nếu không, sửa ở một nơi sẽ làm đổi mọi nơi đang dùng chung.",
           "Phần dùng chung phải bất biến.",
           lambda w: [DIM(S("fw-eye", "fw-q", "fw-j1", "fw-j2", "fw-j3"), 0, 0.07), TYPE("#fw-t1", 0.4, 0.04), IN("#fw-t2", "blur", w("Nếu không"))]),

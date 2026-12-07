@@ -94,7 +94,7 @@ SUMMARY = [("ETag", "If-Match: phiên bản đã đổi thì 412, thiếu thì 4
            ("Ký webhook", "HMAC-SHA256 trên mốc thời gian và body gốc"),
            ("Bên nhận", "so hằng thời gian · từ chối mốc thời gian quá cũ"),
            ("Thử lại", "backoff luỹ thừa có jitter · dead-letter"),
-           ("Chống trùng", "lưu event id, bỏ qua bản trùng, trả 2xx nhanh"),
+           ("Chống trùng", "lưu bền inbox rồi trả 2xx, worker chống trùng"),
            ("OpenAPI", "hợp đồng của API · so sánh spec trong CI")]
 
 BARS = [863, 1683, 2617, 5108, 13324, 30453]
@@ -245,7 +245,7 @@ SCENES = [
         card("wr-k1", 690, 290, 540, 300, "Nhiều instance", "mỗi instance một Set riêng, không thấy của nhau", "red", 38, 28),
         card("wr-k2", 1270, 290, 550, 300, "Thứ tự sai", "seen.add chạy trước applyPayment: apply lỗi thì sự kiện bị bỏ luôn", "red", 40, 26),
         note("wr-n1", 110, 640, 1700, "Production: bảng có unique key cho event id, ghi cùng transaction với thay đổi thanh toán", "green", 30),
-        note("wr-n2", 110, 770, 1700, "Nhiều lần thất bại: dead-letter để xem tay · trả 2xx nhanh rồi xử lý ở nền", "green", 30),
+        note("wr-n2", 110, 770, 1700, "Commit inbox chứa payload và event id rồi trả 2xx · worker xử lý · dead-letter khi lỗi nhiều lần", "green", 30),
         take("wr", "Thử lại nhẹ nhàng, nhận idempotent", "backoff có jitter · lưu event id · dead-letter"),
     ]), beats=[
         B("Chữ ký cho biết yêu cầu là thật, nhưng chưa nói gì về chuyện gửi thất bại. Bên nhận có thể tạm lỗi, nên bên gửi phải thử lại. Và vì thử lại, cùng một sự kiện có thể đến nhiều lần.",
@@ -270,8 +270,8 @@ SCENES = [
           "Set trong bộ nhớ: mất khi restart, không chia sẻ, sai thứ tự.",
           lambda w: [OUT(S("wr-id", "wr-e0", "wr-e1", "wr-e2", "wr-e3", "wr-tot"), "blur", w("Khi restart") - 0.6, 0.5),
                      IN("#wr-k0", "up", w("Khi restart")), IN("#wr-k1", "up", w("Nhiều instance")), IN("#wr-k2", "up", w("Và seen"))]),
-        B("Production lưu event id vào một bảng có unique key, ghi cùng transaction với thay đổi thanh toán. Sau nhiều lần thất bại thì đưa sự kiện vào dead letter để xem tay. Và trả hai trăm ngay rồi xử lý ở nền, vì xử lý nặng trong request làm bên gửi tưởng bạn lỗi rồi gửi lại.",
-          "Bảng unique key cùng transaction · dead-letter · trả 2xx nhanh.",
+        B("Production lưu event id cùng transaction với thay đổi thanh toán để chống trùng. Lưu payload và event id vào inbox bền, commit thành công rồi mới trả hai trăm. Worker đọc inbox để xử lý. Sau nhiều lần thất bại thì đưa sự kiện vào dead letter để xem tay.",
+          "Commit inbox chứa payload và event id trước 2xx; worker xử lý, chống trùng.",
           lambda w: [IN("#wr-n1", "up", 0.3), IN("#wr-n2", "up", w("Sau nhiều"))]),
         B("Nhớ chuỗi: bên nhận tạm lỗi, bên gửi thử lại với backoff, cùng sự kiện đến nhiều lần, bên nhận chống trùng theo event id.",
           "Thử lại với backoff, chống trùng theo event id.",
@@ -324,8 +324,8 @@ SCENES = [
         B("Webhook ký HMAC SHA hai năm sáu trên mốc thời gian và body gốc. Bên nhận tính lại, so sánh hằng thời gian, và từ chối mốc thời gian quá cũ.",
           "Ký webhook và kiểm tra ở bên nhận.",
           lambda w: [IN("#ou-r1", "left", 0.2), IN("#ou-r2", "left", w("tính lại"))]),
-        B("Bên gửi thử lại với backoff luỹ thừa có jitter và dead letter. Bên nhận idempotent bằng cách lưu event id, và trả hai trăm nhanh. OpenAPI là hợp đồng của API, nhớ so sánh spec trong CI.",
-          "Thử lại, chống trùng, OpenAPI.",
+        B("Bên gửi thử lại với backoff luỹ thừa có jitter và dead letter. Bên nhận idempotent, lưu payload và event id vào inbox bền, commit rồi mới trả hai trăm. Worker xử lý từ inbox. OpenAPI là hợp đồng của API, nhớ so sánh spec trong CI.",
+          "Thử lại, chống trùng; commit inbox trước 2xx. OpenAPI là hợp đồng.",
           lambda w: [IN("#ou-r3", "left", 0.2), IN("#ou-r4", "left", w("Bên nhận idempotent")), IN("#ou-r5", "left", w("OpenAPI là"))]),
         B("Mở bài học tương tác để làm quiz và tự tay thử từng ví dụ nhé.",
           "Mở bài học tương tác để làm quiz.",

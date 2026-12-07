@@ -3,7 +3,7 @@
 All Java outputs come from one run on JDK 21 (web/src/data/lessons/lld-2.ts):
 16 threads booking seat A1 with containsKey + put: more than one buyer; with putIfAbsent: exactly 1;
 hold 300s: u1 holds at 0s, u2 tries at 100s and is refused; (a) u1 confirms at 200s ok; (b) u1 leaves, at 301s u1 confirm fails and u2 holds;
-elevator at floor 4 going up, requests 7,3,9,1,5: FIFO 25 floors, SCAN (LOOK) order [5, 7, 9, 3, 1] 13 floors;
+elevator at floor 4 going up, requests 7,3,9,1,5: FIFO 25 floors, LOOK order [5, 7, 9, 3, 1] 13 floors;
 Connect Four: win vertical after 7 moves, horizontal after 7, diagonal after 11; column 9 -> "column out of range", full column -> "column 0 is full".
 Theme: mono.
 """
@@ -243,7 +243,7 @@ SCENES = [
         cbox("ev-fc", 110, 660, 880, "FIFO", "for (int r : requests) moveTo(r);", "violet", 32),
         tag("ev-fr", 1040, 660, 770, 120, "Đi 25 tầng: 4 → 7 → 3 → 9 → 1 → 5", "red", 30),
         note("ev-fn", 110, 830, 1700, "Dễ viết, công bằng theo thứ tự đến, nhưng tốn đường đi", "red", 36),
-        cbox("ev-sc", 110, 650, 900, "SCAN",
+        cbox("ev-sc", 110, 650, 900, "LOOK",
              "TreeSet<Integer> stops;      // tự sắp xếp\n"
              "next = dir == UP ? stops.ceiling(floor)\n"
              "                 : stops.floor(floor);\n"
@@ -279,13 +279,13 @@ SCENES = [
         B("Cách đơn giản là Fi fô: phục vụ đúng thứ tự gọi, một vòng lặp qua danh sách. Chạy thật: đi hai mươi lăm tầng, lên xuống liên tục.",
           "FIFO: đúng thứ tự gọi, đi 25 tầng.",
           lambda w: [IN("#ev-fc", "blur", 0.4, 0.7), IN("#ev-fr", "up", w("Chạy thật")), SHAKE("#ev-fr", w("Chạy thật") + 0.8), IN("#ev-fn", "up", w("lên xuống"))]),
-        B("Scan thì đi hết một chiều rồi mới quay đầu. Dùng một tập sắp xếp sẵn, Tree Set, thì tầng gần nhất cùng chiều chỉ là một lệnh. Hết một chiều thì đổi hướng. Chạy thật: lên năm, bảy, chín, rồi xuống ba, một, đi mười ba tầng, thay vì hai mươi lăm.",
-          "SCAN với TreeSet: 5, 7, 9, 3, 1. Đi 13 tầng thay vì 25.",
+        B("Look thì đi tới yêu cầu cuối cùng một chiều rồi mới quay đầu. Dùng một tập sắp xếp sẵn, Tree Set, thì tầng gần nhất cùng chiều chỉ là một lệnh. Hết một chiều thì đổi hướng. Chạy thật: lên năm, bảy, chín, rồi xuống ba, một, đi mười ba tầng, thay vì hai mươi lăm.",
+          "LOOK với TreeSet: 5, 7, 9, 3, 1. Đi 13 tầng thay vì 25.",
           lambda w: [OUT(S("ev-fc", "ev-fr", "ev-fn"), "blur", 0, 0.4), IN("#ev-sc", "blur", 0.5, 0.7),
                      PULSE("#ev-sc", w("Dùng một")), PULSE("#ev-sc", w("Hết một")),
                      IN("#ev-s-r1", "right", w("Chạy thật")), IN("#ev-s-r2", "pop", w("đi mười ba"))]),
-        B("Nói chính xác, code này quay đầu ngay ở yêu cầu cuối cùng, tầng chín, nên tên đúng là Look, một biến thể của Scan. Scan gốc đi tới tận đầu mút. Nói được điểm này trong phỏng vấn là cộng điểm.",
-          "Code này là LOOK, một biến thể của SCAN.",
+        B("Code này quay đầu ở yêu cầu cuối cùng, tầng chín, nên tên đúng là Look. Scan gốc đi tới biên tầng hai mươi rồi quay xuống. Đoạn từ chín lên hai mươi rồi về chín thêm hai mươi hai tầng.",
+          "LOOK quay ở tầng 9; SCAN tới biên 20, thêm 22 tầng.",
           lambda w: [OUT(S("ev-sc", "ev-s-r1", "ev-s-r2"), "blur", 0, 0.4), PULSE("#ev-f9", w("tầng chín")),
                      IN("#ev-lk", "right", w("nên tên đúng")), IN("#ev-sg", "right", w("Scan gốc"))]),
         B("Có chiến lược thứ ba nghe rất hợp lý: luôn đi tới tầng gần nhất đang chờ. Nhưng nếu người ở tầng ba, bốn, năm cứ liên tục gọi, thang quanh quẩn ở đó, và người ở tầng hai mươi chờ mãi. Scan không bị vậy, vì mọi yêu cầu được phục vụ sau tối đa một lượt đi và về.",
@@ -397,15 +397,15 @@ SCENES = [
         el("ou-h", 0, 50, 1920, None, letters("Tóm tắt LLD 2"), "h1 r", "font-size:96px"),
         *[box(f"ou-r{i}", 200, 220 + i * 118, 1520, 100, row(k, t), "cyan", "row")
           for i, (k, t) in enumerate([("Đặt vé", "Gộp kiểm tra và đặt: thao tác nguyên tử"), ("Giữ chỗ", "Lượt giữ có hạn, hết hạn tự nhả ghế"),
-                                      ("Server", "Nhiều server: khóa ở database hoặc Redis"), ("Thang", "State + Strategy: SCAN 13 tầng, FIFO 25"),
+                                      ("Server", "Nhiều server: khóa ở database hoặc Redis"), ("Thang", "State + Strategy: LOOK 13 tầng, FIFO 25"),
                                       ("Cờ", "Chỉ xét 4 hướng quanh quân vừa thả")])],
         el("ou-cta", 0, 870, 1920, None, "Mở bài học tương tác để làm quiz và tự tay thử từng ví dụ", "cta r"),
     ]), beats=[
         B("Tóm lại, ba bài. Đặt vé: gộp kiểm tra và đặt thành một thao tác nguyên tử, như pút If Absent hoặc Compute. Giữ chỗ thì có hạn, hết hạn thì ghế tự nhả. Nhiều server thì khóa ở database hoặc Redis.",
           "Đặt vé, giữ chỗ có hạn, nhiều server.",
           lambda w: [TYPE("#ou-h", 0, 0.04), IN("#ou-r0", "right", w("Đặt vé:")), IN("#ou-r1", "right", w("Giữ chỗ")), IN("#ou-r2", "right", w("Nhiều server"))]),
-        B("Thang máy: State cho trạng thái, Strategy cho lập lịch. Scan đi mười ba tầng so với hai mươi lăm của Fi fô, và không bỏ đói tầng xa. Connect Four: chỉ xét bốn hướng quanh quân vừa thả, và nhớ các trường hợp biên.",
-          "Thang máy và Connect Four.",
+        B("Thang máy: State cho trạng thái, Strategy cho lập lịch. Look đi mười ba tầng so với hai mươi lăm của Fi fô, và không bỏ đói tầng xa. Connect Four: chỉ xét bốn hướng quanh quân vừa thả, và nhớ các trường hợp biên.",
+          "Thang máy: LOOK 13 tầng, FIFO 25. Connect Four: xét 4 hướng.",
           lambda w: [IN("#ou-r3", "right", w("Thang máy:")), IN("#ou-r4", "right", w("Connect Four:"))]),
         B("Khi trả lời, hãy nói rõ dấu hiệu của pattern trong yêu cầu. Mở bài học tương tác để làm quiz và tự tay thử từng ví dụ nhé.",
           "Mở bài học tương tác để làm quiz.",
