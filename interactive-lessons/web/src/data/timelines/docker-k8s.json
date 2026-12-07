@@ -39,12 +39,12 @@
     "id": "graceful-shutdown",
     "chapter": "06 · Graceful shutdown và preStop",
     "start": 380.75,
-    "end": 473.04
+    "end": 477.77
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 473.04,
-    "end": 501.67
+    "start": 477.77,
+    "end": 506.4
   }
 ]

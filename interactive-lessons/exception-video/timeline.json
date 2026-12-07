@@ -21,36 +21,36 @@
     "id": "lambda",
     "chapter": "02 · Checked và lambda",
     "start": 109.95,
-    "end": 159.06
+    "end": 164.74
   },
   {
     "id": "rollback",
     "chapter": "02 · Checked và @Transactional",
-    "start": 159.06,
-    "end": 223.72
+    "start": 164.74,
+    "end": 229.4
   },
   {
     "id": "finally",
     "chapter": "03 · Bẫy của finally",
-    "start": 223.72,
-    "end": 254.16
+    "start": 229.4,
+    "end": 259.84
   },
   {
     "id": "twr",
     "chapter": "04 · try-with-resources",
-    "start": 254.16,
-    "end": 280.25
+    "start": 259.84,
+    "end": 285.93
   },
   {
     "id": "custom",
     "chapter": "05 · Exception trong dự án Spring",
-    "start": 280.25,
-    "end": 313.78
+    "start": 285.93,
+    "end": 319.46
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 313.78,
-    "end": 337.66
+    "start": 319.46,
+    "end": 343.34
   }
 ]

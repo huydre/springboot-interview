@@ -8,7 +8,7 @@ export const equalsHashcode: Lesson = {
   crumb: "equals & hashCode",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
   videoDir: "/videos/equals-hashcode-string",
-  videoVersion: "f81627d0",
+  videoVersion: "09389904",
   scenes: timeline as Scene[],
   title: "equals, hashCode & String: những phép so sánh đánh lừa",
   subtitle:

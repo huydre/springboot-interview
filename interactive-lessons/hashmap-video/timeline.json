@@ -27,24 +27,24 @@
     "id": "treeify",
     "chapter": "03 · Collision và treeify",
     "start": 113.87,
-    "end": 150.15
+    "end": 153.67
   },
   {
     "id": "resize",
     "chapter": "04 · Resize",
-    "start": 150.15,
-    "end": 176.48
+    "start": 153.67,
+    "end": 180.0
   },
   {
     "id": "trap",
     "chapter": "05 · Key bị sửa · thread-safety",
-    "start": 176.48,
-    "end": 207.13
+    "start": 180.0,
+    "end": 210.65
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 207.13,
-    "end": 228.13
+    "start": 210.65,
+    "end": 231.65
   }
 ]

@@ -21,18 +21,18 @@
     "id": "webhook-retry",
     "chapter": "03 · Thử lại và chống trùng",
     "start": 165.23,
-    "end": 256.35
+    "end": 256.8
   },
   {
     "id": "openapi",
     "chapter": "04 · OpenAPI",
-    "start": 256.35,
-    "end": 339.87
+    "start": 256.8,
+    "end": 340.32
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 339.87,
-    "end": 373.7
+    "start": 340.32,
+    "end": 377.75
   }
 ]

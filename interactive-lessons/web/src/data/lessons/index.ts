@@ -8,7 +8,7 @@ export const indexExplain: Lesson = {
   crumb: "Index & EXPLAIN",
   videoDir: "/videos/index-explain",
   // Per-scene clips cut by `video-kit/pipeline.py index-video publish`, which also rewrites videoVersion.
-  videoVersion: "b4baa680",
+  videoVersion: "d8a91306",
   scenes: timeline as Scene[],
   title: "Index & EXPLAIN",
   subtitle:

@@ -6,8 +6,9 @@ import { ask, bad, ok, way } from "./pattern-kit";
 export const apiReliability: Lesson = {
   slug: "api-reliability",
   crumb: "API: ETag, Webhook, OpenAPI",
+  // webhook-retry.mp4 is the stick-figure clip rendered in stick-video/webhook-inbox, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/api-reliability",
-  videoVersion: "ebf98176",
+  videoVersion: "51e01138",
   scenes: timeline as Scene[],
   title: "API đáng tin: ETag, webhook và OpenAPI",
   subtitle:

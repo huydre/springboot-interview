@@ -8,7 +8,7 @@ export const exception: Lesson = {
   crumb: "Exception",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
   videoDir: "/videos/exception-handling",
-  videoVersion: "7e69d5fb",
+  videoVersion: "9815d896",
   scenes: timeline as Scene[],
   title: "Exception Handling: bắt lỗi sao cho đúng",
   subtitle:

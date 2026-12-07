@@ -15,36 +15,36 @@
     "id": "cache",
     "chapter": "02 · Integer cache",
     "start": 47.77,
-    "end": 79.57
+    "end": 83.41
   },
   {
     "id": "contract",
     "chapter": "03 · Contract equals/hashCode",
-    "start": 79.57,
-    "end": 103.21
+    "start": 83.41,
+    "end": 107.05
   },
   {
     "id": "nohash",
     "chapter": "04 · Quên hashCode",
-    "start": 103.21,
-    "end": 136.93
+    "start": 107.05,
+    "end": 140.77
   },
   {
     "id": "pool",
     "chapter": "05 · String pool",
-    "start": 136.93,
-    "end": 167.77
+    "start": 140.77,
+    "end": 171.61
   },
   {
     "id": "immut",
     "chapter": "06 · Immutable & StringBuilder",
-    "start": 167.77,
-    "end": 191.27
+    "start": 171.61,
+    "end": 195.11
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 191.27,
-    "end": 211.71
+    "start": 195.11,
+    "end": 215.55
   }
 ]

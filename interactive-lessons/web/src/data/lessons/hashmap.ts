@@ -7,7 +7,7 @@ export const hashmap: Lesson = {
   crumb: "HashMap",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
   videoDir: "/videos/hashmap-internals",
-  videoVersion: "7d5631c5",
+  videoVersion: "f86390af",
   scenes: timeline as Scene[],
   title: "HashMap Internals: bên trong một cái bảng băm",
   subtitle:
