@@ -6,8 +6,9 @@ import type { Lesson, Scene } from "../types";
 export const txPitfalls: Lesson = {
   slug: "tx-pitfalls",
   crumb: "Khi @Transactional không hoạt động",
+  // self.mp4 is the stick-figure clip rendered in stick-video/transaction-proxy, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/tx-pitfalls",
-  videoVersion: "1923f711",
+  videoVersion: "9ef73833",
   scenes: timeline as Scene[],
   title: "Khi @Transactional không hoạt động",
   subtitle:

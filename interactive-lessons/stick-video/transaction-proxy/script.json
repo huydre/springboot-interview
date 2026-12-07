@@ -1,0 +1,13 @@
+[
+ {"say": "Khách gửi lệnh chuyển tiền. Lệnh không tới thẳng An, mà đi qua Bình ở quầy lễ tân.", "cap": "Khách gửi lệnh chuyển tiền. Lệnh không tới thẳng An, mà đi qua Bình ở quầy lễ tân.", "gap": 0.5},
+ {"say": "Bình mở sổ giao dịch trước, rồi mới giao việc cho An.", "cap": "Bình mở sổ giao dịch trước, rồi mới giao việc cho An.", "gap": 0.5},
+ {"say": "An trừ tiền tài khoản một, rồi cộng vào tài khoản hai. Bước cộng bị lỗi.", "cap": "An trừ tiền tài khoản 1, rồi cộng vào tài khoản 2. Bước cộng bị lỗi.", "gap": 0.5},
+ {"say": "Bình thấy lỗi, nên rô bách: số tiền đã trừ được trả lại.", "cap": "Bình thấy lỗi, nên rollback: số tiền đã trừ được trả lại.", "gap": 0.8},
+ {"say": "Bình chính là proc xi, Spring tạo ra cho bin có tran xác sần nồ.", "cap": "Bình chính là proxy, Spring tạo ra cho bean có @Transactional.", "gap": 0.8},
+ {"say": "Giờ An nhập một file đơn hàng. Mỗi dòng, An tự gọi chính mình: đít chấm im pót oan.", "cap": "Giờ An nhập một file đơn hàng. Mỗi dòng, An tự gọi chính mình: this.importOne.", "gap": 0.5},
+ {"say": "Lời gọi này không đi qua quầy của Bình. Không ai mở sổ giao dịch.", "cap": "Lời gọi này không đi qua quầy của Bình. Không ai mở sổ giao dịch.", "gap": 0.5},
+ {"say": "Dòng thứ ba bị lỗi. Hai dòng đầu đã ghi vào database, và không ai rô bách.", "cap": "Dòng thứ ba bị lỗi. Hai dòng đầu đã ghi vào database, và không ai rollback.", "gap": 0.8},
+ {"say": "Lỗi này tên là seo in vô kây sần.", "cap": "Lỗi này tên là self-invocation.", "gap": 0.6},
+ {"say": "Cách sửa: chuyển im pót oan sang một bin khác, để lời gọi đi qua proc xi.", "cap": "Cách sửa: chuyển importOne sang một bean khác, để lời gọi đi qua proxy.", "gap": 0.6},
+ {"say": "Đã chạy thử: gọi qua đít thì giao dịch không mở. Gọi qua bin khác thì có.", "cap": "Đã chạy thử: gọi qua this thì giao dịch không mở. Gọi qua bean khác thì có."}
+]
