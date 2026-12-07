@@ -6,9 +6,9 @@ export const completablefuture: Lesson = {
   slug: "completablefuture",
   crumb: "CompletableFuture",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
-  // dash.mp4 is the stick-figure clip rendered in stick-video/completable-future, not part of the HyperFrames render: re-copy it after a publish.
+  // dash.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 05_completable_future), not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/completable-future",
-  videoVersion: "ae17f649",
+  videoVersion: "86bc8578",
   scenes: timeline as Scene[],
   title: "CompletableFuture: gọi song song, timeout và fallback",
   subtitle:
