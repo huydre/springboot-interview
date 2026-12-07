@@ -6,8 +6,9 @@ import { ask, bad, ok, way } from "./pattern-kit";
 export const lld1: Lesson = {
   slug: "lld-1",
   crumb: "LLD 1: Parking Lot, Rate Limiter",
+  // token-bucket.mp4 is the stick-figure clip rendered in stick-video/token-bucket, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/lld-1",
-  videoVersion: "c8056dab",
+  videoVersion: "8566a1b1",
   scenes: timeline as Scene[],
   title: "LLD 1: Khung trả lời, Parking Lot, Rate Limiter",
   subtitle:

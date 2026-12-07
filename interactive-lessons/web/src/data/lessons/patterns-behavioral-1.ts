@@ -6,8 +6,9 @@ import { ask, bad, ok, way } from "./pattern-kit";
 export const patternsBehavioral1: Lesson = {
   slug: "patterns-behavioral-1",
   crumb: "Behavioral Patterns 1",
+  // strategy.mp4 is the stick-figure clip rendered in stick-video/strategy-payment, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-behavioral-1",
-  videoVersion: "5d8d3dbd",
+  videoVersion: "8ed019ae",
   scenes: timeline as Scene[],
   title: "Design Patterns 3: Behavioral, phân chia trách nhiệm (1)",
   subtitle:

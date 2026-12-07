@@ -50,7 +50,7 @@
     "gap": 0.7
   },
   {
-    "say": "Trong bài, xem lớp hát tê tê pê ri quét, chấm biu đơ.",
+    "say": "Trong code, đó là lớp biu đơ nằm bên trong ri quét.",
     "cap": "Code: HttpRequest.Builder",
     "gap": 0.7
   }

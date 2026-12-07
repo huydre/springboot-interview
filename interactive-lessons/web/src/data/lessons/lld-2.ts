@@ -6,8 +6,9 @@ import { ask, bad, ok, way } from "./pattern-kit";
 export const lld2: Lesson = {
   slug: "lld-2",
   crumb: "LLD 2: Movie Ticket, Elevator, Connect Four",
+  // movie-ticket.mp4 is the stick-figure clip rendered in stick-video/booking-seat-hold, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/lld-2",
-  videoVersion: "af66cd6f",
+  videoVersion: "010d41e3",
   scenes: timeline as Scene[],
   title: "LLD 2: Movie Ticket, Elevator, Connect Four",
   subtitle:

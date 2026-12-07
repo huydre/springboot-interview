@@ -6,8 +6,9 @@ import timeline from "../timelines/patterns-creational.json";
 export const patternsCreational: Lesson = {
   slug: "patterns-creational",
   crumb: "Creational Patterns",
+  // builder.mp4 is the stick-figure clip rendered in stick-video/builder-export, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-creational",
-  videoVersion: "faceb9f1",
+  videoVersion: "1f99e1bc",
   scenes: timeline as Scene[],
   title: "Design Patterns 1: Creational, tạo object",
   subtitle:
