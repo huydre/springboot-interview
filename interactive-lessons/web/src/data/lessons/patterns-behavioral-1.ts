@@ -8,7 +8,7 @@ export const patternsBehavioral1: Lesson = {
   crumb: "Behavioral Patterns 1",
   // strategy.mp4 is the stick-figure clip rendered in stick-video/strategy-payment, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-behavioral-1",
-  videoVersion: "8ed019ae",
+  videoVersion: "71e15cf4",
   scenes: timeline as Scene[],
   title: "Design Patterns 3: Behavioral, phân chia trách nhiệm (1)",
   subtitle:
