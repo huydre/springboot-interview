@@ -27,42 +27,42 @@
     "id": "proxy-dynamic",
     "chapter": "04 · Proxy động",
     "start": 175.13,
-    "end": 225.33
+    "end": 227.73
   },
   {
     "id": "facade",
     "chapter": "05 · Facade",
-    "start": 225.33,
-    "end": 270.22
+    "start": 227.73,
+    "end": 272.62
   },
   {
     "id": "composite",
     "chapter": "06 · Composite",
-    "start": 270.22,
-    "end": 319.14
+    "start": 272.62,
+    "end": 321.54
   },
   {
     "id": "bridge",
     "chapter": "07 · Bridge",
-    "start": 319.14,
-    "end": 376.54
+    "start": 321.54,
+    "end": 378.94
   },
   {
     "id": "flyweight",
     "chapter": "08 · Flyweight",
-    "start": 376.54,
-    "end": 422.82
+    "start": 378.94,
+    "end": 426.02
   },
   {
     "id": "recap",
     "chapter": "09 · Bảng nhớ",
-    "start": 422.82,
-    "end": 448.21
+    "start": 426.02,
+    "end": 451.41
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 448.21,
-    "end": 472.49
+    "start": 451.41,
+    "end": 475.69
   }
 ]
