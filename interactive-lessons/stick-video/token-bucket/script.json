@@ -1,0 +1,52 @@
+[
+  {
+    "say": "An bấm thử lại liên tục, máy chủ của Bình nghẽn vì quá nhiều yêu cầu.",
+    "cap": "An bấm thử lại liên tục, máy chủ của Bình nghẽn vì quá nhiều yêu cầu.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình đặt cổng trước máy chủ: cho dồn năm lần, rồi nạp một vé mỗi giây.",
+    "cap": "Bình đặt cổng trước máy chủ: burst 5, nạp 1 vé mỗi giây.",
+    "gap": 0.5
+  },
+  {
+    "say": "An bấm sáu lần. Năm lần đầu qua, lần thứ sáu bị chặn vì hết vé.",
+    "cap": "An bấm 6 lần. 5 lần đầu qua, lần thứ 6 bị chặn vì hết vé.",
+    "gap": 0.7
+  },
+  {
+    "say": "Hai giây sau, An bấm thêm ba lần. Hai lần qua, một lần bị chặn.",
+    "cap": "2 giây sau, An bấm thêm 3 lần. 2 lần qua, 1 lần bị chặn.",
+    "gap": 0.6
+  },
+  {
+    "say": "Xô vé tên là tấu ken bắc cét: chứa tối đa năm vé, mỗi giây nạp một vé.",
+    "cap": "Xô vé tên là token bucket: chứa tối đa 5 vé, mỗi giây nạp 1 vé.",
+    "gap": 0.6
+  },
+  {
+    "say": "Mỗi yêu cầu lấy một vé. Xô cho dồn ngắn, nhưng tốc độ duy trì chỉ một lần mỗi giây.",
+    "cap": "Mỗi yêu cầu lấy 1 vé. Burst ngắn, tốc độ duy trì tối đa 1 lần/giây.",
+    "gap": 0.7
+  },
+  {
+    "say": "Trong gia va, mỗi khách một xô, nhớ số vé và lần nạp cuối.",
+    "cap": "Trong Java, mỗi khách một TokenBucket, giữ tokens và last.",
+    "gap": 0.6
+  },
+  {
+    "say": "Nhiều máy chủ phải dùng chung một xô cho mỗi khách, ví dụ qua rết đít.",
+    "cap": "Nhiều server dùng chung 1 xô mỗi khách, ví dụ qua Redis.",
+    "gap": 0.6
+  },
+  {
+    "say": "Nạp, kiểm tra, trừ phải chung một khóa. Không ai được chen giữa ba bước.",
+    "cap": "Nạp, kiểm tra, trừ trong cùng 1 lock, không tách rời.",
+    "gap": 0.7
+  },
+  {
+    "say": "Trong mã, đó là hàm ờ lao của lớp tấu ken bắc cét: còn vé thì nhận yêu cầu.",
+    "cap": "Trong mã: TokenBucket.allow(), còn token thì nhận yêu cầu.",
+    "gap": 0.7
+  }
+]

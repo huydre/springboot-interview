@@ -2,7 +2,7 @@ import type { Lesson, Scene } from "../types";
 import { ask, bad, ok, way } from "./pattern-kit";
 import timeline from "../timelines/patterns-creational.json";
 
-// Every Java snippet and output below was run on JDK 21 (Creational.java: Singleton race, enum vs reflection, builder validation, shallow vs deep copy).
+// Java snippets verified on JDK 21; scratch harnesses and outputs recorded in creational-evidence.md.
 export const patternsCreational: Lesson = {
   slug: "patterns-creational",
   crumb: "Creational Patterns",
@@ -34,7 +34,9 @@ export const patternsCreational: Lesson = {
       scene: "singleton",
       title: "Singleton: một instance duy nhất",
       intro: [
-        "**Singleton**: cả ứng dụng chỉ có **một** instance của class, và có điểm truy cập chung. Dùng cho thứ dùng chung như cấu hình hay connection pool.",
+        "Bối cảnh xuyên suốt bài: backend bán hàng Spring Boot. `OrderService` cần một connection pool tới MySQL. Nếu mỗi request lại `new HikariDataSource()` một lần thì pool mới mỗi lần, connection không được tái dùng, và database sập vì quá nhiều kết nối mở cùng lúc.",
+        "Ví dụ đời thường: cả toà nhà chỉ có một bếp chung. Đầu bếp nào cũng nấu ở đó, không ai tự xây một bếp riêng trong phòng mình.",
+        "**Singleton**: cả ứng dụng chỉ có **một** instance của class, và có điểm truy cập chung. Dùng cho thứ dùng chung như cấu hình, connection pool, cache.",
         "Cách viết lazy ngây thơ (`if (inst == null) inst = new ...`) **không an toàn khi nhiều thread**. Thử cả hai cách viết.",
       ],
       predict: {
@@ -65,12 +67,12 @@ export const patternsCreational: Lesson = {
           "Holder idiom hoặc enum",
           `class Holder {
   private Holder() {}
-  private static class H { static final Holder I = new Holder(); }   // JVM chỉ nạp H khi cần, an toàn thread
+  private static class H { static final Holder I = new Holder(); }   // JVM khởi tạo H khi cần, an toàn thread
   static Holder get() { return H.I; }
 }
 enum Config { INSTANCE; int port = 8080; }   // ngắn nhất, chống cả reflection`,
           [
-            ask("8 thread gọi get() cùng lúc", ok("Đã chạy: constructor chỉ được gọi **1 lần**. JVM bảo đảm việc nạp class là an toàn thread.")),
+            ask("8 thread gọi get() cùng lúc", ok("Đã chạy: constructor chỉ được gọi **1 lần**. JVM bảo đảm khởi tạo class là an toàn thread.")),
             ask("Dùng reflection", ok("Với enum: `IllegalArgumentException: Cannot reflectively create enum objects`. Holder thì **không** chặn được: đã chạy `setAccessible(true)` rồi `newInstance()` trên `Holder`, instance mới khác `Holder.get()`.")),
             ask("Serialize rồi deserialize", ok("Deserialize (đọc object từ byte) tạo ra một object mới mà không gọi constructor. Đã chạy: Holder `implements Serializable` sau một lượt ghi rồi đọc thì ra instance **khác**; enum thì ra **đúng** `INSTANCE` cũ.")),
           ],
@@ -79,6 +81,7 @@ enum Config { INSTANCE; int port = 8080; }   // ngắn nhất, chống cả refl
       ],
       after: [
         "Trong Spring, bean mặc định đã là singleton do **container** quản lý, nên hiếm khi cần tự viết. Singleton viết tay là trạng thái toàn cục nên khó test.",
+        "Scope đó tính theo **bean definition trong một container**, không phải theo class: hai `@Bean` cùng kiểu vẫn là hai instance. Cần instance mới mỗi lần container cấp bean thì khai báo `@Scope(\"prototype\")`: Spring tạo một instance mới khi container được yêu cầu cấp bean; không sao chép instance cũ. Inject vào một singleton chỉ diễn ra một lần, muốn lấy mới mỗi lần gọi thì dùng `ObjectProvider.getObject()`, nên 'một instance duy nhất' chỉ đúng trong phạm vi một bean definition.",
       ],
       takeaway: {
         lines: [
@@ -102,9 +105,10 @@ enum Config { INSTANCE; int port = 8080; }   // ngắn nhất, chống cả refl
       scene: "factory-method",
       title: "Factory Method: tách việc new ra khỏi nơi dùng",
       intro: [
-        "Singleton kiểm soát **có bao nhiêu** object. Factory Method kiểm soát **ai quyết định** tạo object nào.",
-        "**Factory Method** đưa việc `new` vào một method, để nơi dùng chỉ biết **interface** chứ không biết class cụ thể. Theo định nghĩa gốc của GoF, method đó là **abstract** ở class cha, và **class con quyết định** tạo object nào bằng cách override nó.",
-        "Không dùng thì `new Email()` và `new Sms()` rải khắp nơi. Thêm kênh mới phải đi sửa từng chỗ.",
+        "Vẫn backend bán hàng: `OrderService` phải báo cho khách khi đơn chuyển trạng thái. Kênh báo tuỳ loại đơn: đơn thường gửi email, đơn VIP gửi SMS, và sắp thêm Zalo.",
+        "Ví dụ đời thường: quầy lễ tân có sẵn mẫu đơn in. Nhân viên thường dùng mẫu email; ca đêm được dạy dùng mẫu SMS. Mẫu nào được in do **người phụ trách quầy** quyết định, khách chỉ cần nhận được đơn.",
+        "**Factory Method** đưa việc `new` vào một method của class cha (creator). Method đó **không bắt buộc `abstract`**: GoF cho phép implementation mặc định, và class con override khi cần loại khác. Nơi dùng chỉ biết interface kết quả.",
+        "Đừng nhầm với **static factory** (`List.of()`, `Integer.valueOf()`): một method tĩnh trả object, không class con nào override. Đó là static factory, không phải Factory Method của GoF.",
       ],
       widgetTitle: "Thêm kênh thông báo Zalo",
       compare: [
@@ -123,34 +127,45 @@ enum Config { INSTANCE; int port = 8080; }   // ngắn nhất, chống cả refl
           "Nơi dùng biết hết các class cụ thể, nên mỗi lần thêm loại mới là một lần sửa lan rộng.",
         ),
         way(
-          "Factory Method",
-          `abstract class Notifier {
-  abstract Notification create();            // factory method
-  String notifyUser(String m) { return create().send(m); }
-}
-class EmailNotifier extends Notifier { Notification create() { return new Email(); } }
-class SmsNotifier   extends Notifier { Notification create() { return new Sms(); } }
+          "Factory Method (GoF)",
+          `interface Notification { String send(String msg); }
+record Email() implements Notification { public String send(String m) { return "email: " + m; } }
+record Sms()   implements Notification { public String send(String m) { return "sms: " + m; } }
+record Zalo()  implements Notification { public String send(String m) { return "zalo: " + m; } }
 
-// chuỗi if biến đi đâu? Chọn một lần, ở một chỗ (config hoặc Spring DI)
-Map<String, Notifier> byChannel = Map.of("email", new EmailNotifier(), "sms", new SmsNotifier());
+class OrderNotifier {                              // creator
+    Notification channel() { return new Email(); } // factory method, có default
+    String notifyUser(String m) { return channel().send(m); }
+}
+class SmsOrderNotifier extends OrderNotifier {
+    @Override Notification channel() { return new Sms(); }
+}
+class ZaloNotifier extends OrderNotifier {
+    @Override Notification channel() { return new Zalo(); }
+}
+
+// nơi dùng chỉ giữ một OrderNotifier; Spring/config chọn bản theo loại đơn
 class OrderService {
-  void done(String ch, String m) { byChannel.get(ch).notifyUser(m); }   // chỉ biết Notifier
+    private final OrderNotifier notifier;
+    OrderService(OrderNotifier n) { this.notifier = n; }
+    void done(String m) { notifier.notifyUser(m); }
 }`,
           [
-            ask("Thêm kênh Zalo", ok("Viết `ZaloNotifier` mới và thêm một dòng `\"zalo\"` vào `byChannel`, chỗ duy nhất biết các kênh. `Notifier` và `OrderService` **không đổi**. Đã chạy: `byChannel.get(\"email\").notifyUser(\"hi\")` trả `email: hi`, với `\"sms\"` trả `sms: hi`.")),
-            ask("Viết unit test", ok("Truyền một `Notifier` giả trả `Notification` giả, không cần gửi thật.")),
+            ask("Thêm kênh Zalo", ok("Viết `ZaloNotifier extends OrderNotifier` override `channel()`. `OrderNotifier` và `OrderService` **không đổi**; chỉ chỗ chọn notifier (config hoặc Spring DI) thêm một dòng. Đã chạy: `new OrderNotifier().notifyUser(\"hi\")` ra `email: hi`, `new SmsOrderNotifier().notifyUser(\"hi\")` ra `sms: hi`, `new ZaloNotifier().notifyUser(\"hi\")` ra `zalo: hi`.")),
+            ask("Viết unit test", ok("Truyền một `OrderNotifier` giả override `channel()` trả `Notification` giả, không cần gửi thật.")),
           ],
-          "Nơi dùng chỉ phụ thuộc interface. Loại mới chỉ là một class mới.",
+          "Nơi dùng chỉ phụ thuộc interface. Loại mới chỉ là một class con mới, method factory có default nên class con không bắt buộc override.",
         ),
       ],
       after: [
-        "Ví dụ GoF thật trong JDK: `Collection.iterator()`. `Collection` khai báo method, còn mỗi class con (`ArrayList`, `HashSet`...) tự quyết định tạo iterator nào.",
-        "Còn `Calendar.getInstance()`, `List.of()`, `Integer.valueOf()` là **static factory method**: một method tĩnh trả về object, không có class con nào override. Đó là dạng **simple factory**, không phải Factory Method của GoF; phỏng vấn hay bắt lỗi chỗ này. Simple factory (một method tĩnh có `switch`) thường là đủ dùng.",
+        "Ví dụ GoF thật trong JDK: `Collection.iterator()`. `Collection` khai báo method, còn mỗi class con (`ArrayList`, `HashSet`...) tự quyết định tạo iterator nào; `AbstractList` còn cho một implementation mặc định.",
+        "Hai thứ hay bị gọi nhầm là Factory Method nhưng không phải: **static factory method** như `Calendar.getInstance()`, `List.of()`, `Integer.valueOf()` là method tĩnh trả object, có thể tạo mới hoặc lấy từ cache, không class con nào override; **registry map** `Map<String, Supplier<Notification>>` tra hàm tạo theo khoá rồi gọi `get()`. Chúng đều không phải GoF Factory Method; registry cũng có thể giữ hàm tạo thay vì object sẵn có. Trong Spring, chọn notifier theo loại đơn thường làm bằng `Map` inject từ config hoặc `@Qualifier`, đó là DI chứ không phải pattern này.",
+        "Giá phải trả: thêm một tầng class (creator và subclass) cho mỗi loại sản phẩm. Khi nào không dùng: chỉ có một loại và không đổi thì cứ `new` (YAGNI).",
       ],
       takeaway: {
         lines: [
-          "Class con override method tạo object: **Factory Method** của GoF.",
-          "Một method tĩnh trả object, không ai override: **simple factory**.",
+          "Class con override method tạo object, method có default cũng được: **Factory Method** của GoF.",
+          "Method tĩnh trả object hay registry tra theo khoá không phải GoF Factory Method.",
         ],
       },
       trap: {
@@ -174,47 +189,61 @@ class OrderService {
       scene: "abstract-factory",
       title: "Abstract Factory: tạo cả họ object khớp nhau",
       intro: [
-        "Factory Method tạo một sản phẩm. Nhưng nếu nhiều sản phẩm phải luôn đi cùng nhau thì sao?",
-        "**Abstract Factory** tạo **cả một họ** object liên quan mà không nêu class cụ thể, và bảo đảm chúng **luôn khớp nhau**. Ví dụ giao diện sáng và tối: nút và checkbox cùng một theme.",
-        "Giống mua nguyên bộ bàn ghế của một mẫu thay vì chọn lẻ từng món: không thể lỡ tay ghép ghế mẫu này với bàn mẫu kia.",
-        "Khác Factory Method: Factory Method tạo **một** sản phẩm, Abstract Factory tạo **cả bộ**.",
+        "Vẫn backend bán hàng: `PaymentService` tích hợp cổng thanh toán. Mỗi provider (Stripe, VNPay) cung cấp **ba** thứ phải đi cùng nhau: client charge, client refund, và bộ verify chữ ký webhook. Lấy charge của Stripe mà refund của VNPay là lỗi nghiêm trọng.",
+        "Ví dụ đời thường: mua nguyên bộ đồng phục của một trường thay vì chọn lẻ áo và quần. Không thể lỡ mặc áo trường này với quần trường kia.",
+        "**Abstract Factory** tạo **cả một họ** object liên quan mà không nêu class cụ thể. Khác Factory Method: Factory Method tạo **một** sản phẩm, Abstract Factory tạo **cả bộ**.",
+        "Chỗ dễ sai trong phỏng vấn: interface `PaymentKit` chỉ khai báo ba method. **Invariant \"cả ba cùng một provider\" nằm ở concrete factory** (`StripeKit`, `VnPayKit`), không phải do interface tự bảo đảm. Compiler không cấm bạn `new StripePayments()` trộn với `new VnPayRefunds()`.",
       ],
-      widgetTitle: "Nút và checkbox cùng một theme",
+      widgetTitle: "Ba client thanh toán cùng một provider",
       compare: [
         way(
           "Tự chọn từng cái",
-          `Button b   = dark ? new DarkButton()    : new LightButton();
-Checkbox c = dark ? new LightCheckbox() : new DarkCheckbox();   // nhầm: lệch theme`,
+          `PaymentKit kit = new StripeKit();
+Charge charge = kit.charge();
+Refund refund = new VnPayKit().refund(); // nhầm: refund khác provider`,
           [
-            ask("Quên đổi một chỗ", bad("Giao diện bị lệch: nút tối nhưng checkbox sáng. Compiler không báo gì.")),
-            ask("Thêm theme Blue", bad("Phải sửa mọi chỗ có `dark ? ... : ...`.")),
+            ask("Quên đổi một chỗ", bad("Charge đi Stripe nhưng refund đi VNPay. Compiler không biết hai client phải cùng provider.")),
+            ask("Thêm provider", bad("Phải rà mọi nơi tự chọn charge và refund.")),
           ],
-          "Việc giữ cho cả bộ khớp nhau nằm ở trí nhớ của người viết.",
+          "Việc giữ cả bộ khớp nhau nằm ở trí nhớ người viết.",
         ),
         way(
           "Abstract Factory",
-          `interface Theme { Button button(); Checkbox checkbox(); }
-class DarkTheme  implements Theme { ... }
-class LightTheme implements Theme { ... }
-String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw(); }`,
+          `interface Charge { String pay(); }
+interface Refund { String refund(); }
+interface Verify { String verify(); }
+interface PaymentKit { Charge charge(); Refund refund(); Verify verify(); }
+class StripeKit implements PaymentKit {
+  public Charge charge() { return () -> "stripe charge"; }
+  public Refund refund() { return () -> "stripe refund"; }
+  public Verify verify() { return () -> "stripe verify"; }
+}
+class VnPayKit implements PaymentKit {
+  public Charge charge() { return () -> "vnpay charge"; }
+  public Refund refund() { return () -> "vnpay refund"; }
+  public Verify verify() { return () -> "vnpay verify"; }
+}
+String checkout(PaymentKit kit) {
+  return kit.charge().pay() + " + " + kit.refund().refund() + " + " + kit.verify().verify();
+}`,
           [
-            ask("Quên đổi một chỗ", ok("Không thể lệch: cả bộ đến từ cùng một `Theme`. Đã chạy: `dark button + dark checkbox` và `light button + light checkbox`.")),
-            ask("Thêm theme Blue", ok("Viết `BlueTheme` mới. `screen()` không đổi.")),
+            ask("Quên đổi một chỗ", ok("Concrete factory giữ bộ cùng provider. Interface không cấm implementation trộn sai. Đã chạy: `stripe charge + stripe refund + stripe verify` và `vnpay charge + vnpay refund + vnpay verify`. Đây là client giả chỉ trả tên thao tác, không gọi cổng thanh toán thật.")),
+            ask("Thêm provider", ok("Viết factory mới. `checkout()` không đổi.")),
           ],
-          "Cả họ sản phẩm đi cùng nhau, và thêm họ mới chỉ là thêm một class.",
+          "Một lần chọn factory quyết định cả bộ client. Cần kiểm tra concrete factory để giữ invariant cùng provider.",
         ),
       ],
       after: [
-        "Hay gặp: bộ đối tượng theo loại database (kết nối, câu lệnh, transaction của cùng một hãng), bộ widget theo hệ điều hành. Họ sản phẩm chỉ có một loại thì không cần.",
+        "Java 21 có ví dụ tương tự: một `Connection` JDBC tạo `Statement` và `PreparedStatement` gắn với chính kết nối đó. Đổi họ dễ, thêm loại sản phẩm buộc sửa mọi factory. Chỉ có một provider và một sản phẩm thì constructor đủ dùng.",
       ],
       trap: {
         title: "Thêm loại sản phẩm mới vào họ thì khó",
-        text: "Thêm `Slider` vào `Theme` thì phải sửa mọi theme. Abstract Factory dễ thêm **họ** mới nhưng khó thêm **loại sản phẩm** mới.",
+        text: "Thêm client đối soát vào `PaymentKit` thì phải sửa mọi factory. Abstract Factory dễ thêm **họ** mới nhưng khó thêm **loại sản phẩm** mới.",
       },
       quiz: {
         question: "Abstract Factory khác Factory Method ở điểm nào?",
         options: [
-          "Tạo cả họ object liên quan và bảo đảm chúng khớp nhau",
+          "Tạo cả họ object liên quan; concrete factory chịu trách nhiệm giữ chúng khớp nhau",
           "Chỉ dùng được với enum",
           "Luôn là singleton",
           "Không dùng interface",
@@ -228,10 +257,9 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
       scene: "builder",
       title: "Builder: dựng object nhiều tham số từng bước",
       intro: [
-        "Ba pattern trước lo việc tạo **class nào**. Builder lo chuyện khác: object có quá nhiều tham số.",
-        "**Builder** dựng object có nhiều tham số, trong đó nhiều cái tuỳ chọn, bằng chuỗi lời gọi dễ đọc, và **kiểm tra hợp lệ ở bước `build()`**.",
-        "Constructor 6 tham số cùng kiểu `String` rất dễ đảo thứ tự mà không báo lỗi.",
-        "Ví dụ quy tắc nghiệp vụ: request `POST` **bắt buộc** có header `Content-Type`. Builder kiểm tra quy tắc này ở `build()`, trước khi object tồn tại.",
+        "Backend bán hàng gửi yêu cầu xuất báo cáo sang API nội bộ. URL, method, header và timeout đều là tham số; hai chuỗi đặt sai vị trí vẫn biên dịch.",
+        "Giống phiếu gọi món: ghi tên từng lựa chọn rồi nhân viên kiểm tra cả phiếu trước khi nhận. **Builder** là object gom lựa chọn từng bước, tạo kết quả ở `build()`.",
+        "API xuất báo cáo mẫu yêu cầu mọi POST có Content-Type. Đây là hợp đồng riêng của API này, không phải quy tắc HTTP: POST không body vẫn có thể không cần header đó. Class `HttpRequest` dưới đây là class tự viết, không phải `java.net.http.HttpRequest`.",
       ],
       predict: {
         question: "Builder dựng một request `POST` nhưng quên gọi `.header(\"Content-Type\", ...)`. Chuyện gì xảy ra?",
@@ -248,29 +276,58 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
       compare: [
         way(
           "Constructor dài",
-          `new HttpRequest("https://api.x.com/users", "POST", null, null, 5, true);   // tham số nào là gì?`,
+          `String uri = "https://api.x.com/exports", method = "POST";
+String contentType = null; int timeoutSeconds = 5;
+// Các biến cùng kiểu vẫn dễ bị truyền sai vị trí ở API constructor dài.`,
           [
-            ask("Đọc code", bad("Không biết `5` và `true` nghĩa là gì nếu không mở class.")),
+            ask("Đọc code", bad("Các biến đã có tên nhưng chữ ký constructor dài vẫn buộc nhớ đúng thứ tự khi truyền.")),
             ask("Đảo hai tham số cùng kiểu", bad("Vẫn biên dịch được. Lỗi chỉ lộ ra lúc chạy.")),
           ],
           "Càng nhiều tham số, constructor càng dễ đọc sai và dùng sai.",
         ),
         way(
           "Builder",
-          `HttpRequest r = new HttpRequest.Builder("https://api.x.com/users")
+          `class HttpRequest {
+  final String uri, method;
+  final java.util.Map<String, String> headers;
+  final int timeout;
+  private HttpRequest(Builder b) {
+    uri = b.uri; method = b.method; timeout = b.timeout;
+    headers = java.util.Map.copyOf(b.headers);
+  }
+  public String toString() {
+    return method + " " + uri + " " + headers + " timeout=" + timeout + "s";
+  }
+  static class Builder {
+    final String uri;
+    String method = "GET";
+    int timeout = 5;
+    final java.util.Map<String, String> headers = new java.util.HashMap<>();
+    Builder(String uri) { this.uri = uri; }
+    Builder method(String m) { method = m; return this; }
+    Builder header(String k, String v) { headers.put(k, v); return this; }
+    Builder timeout(int seconds) { timeout = seconds; return this; }
+    HttpRequest build() {
+      if ("POST".equals(method) && !headers.containsKey("Content-Type"))
+        throw new IllegalStateException("POST needs Content-Type");
+      return new HttpRequest(this);
+    }
+  }
+}
+HttpRequest r = new HttpRequest.Builder("https://api.x.com/exports")
     .method("POST")
     .header("Content-Type", "application/json")
     .timeout(5)
     .build();               // kiểm tra hợp lệ ở đây`,
           [
-            ask("Đọc code", ok("Mỗi giá trị có tên. Đã chạy: `POST https://api.x.com/users {Content-Type=application/json} timeout=5s`.")),
-            ask("POST mà thiếu Content-Type", ok("`build()` ném `IllegalStateException: POST needs Content-Type`. Object sai không bao giờ tồn tại.")),
+            ask("Đọc code", ok("Mỗi giá trị có tên. Đã chạy: `POST https://api.x.com/exports {Content-Type=application/json} timeout=5s`.")),
+            ask("POST mà thiếu Content-Type", ok("`build()` ném `IllegalStateException: POST needs Content-Type`. Request POST thiếu header bị chặn trước khi tạo.")),
           ],
-          "Builder cho code dễ đọc, và chặn object không hợp lệ ngay lúc dựng.",
+          "Builder cho code dễ đọc và gom kiểm tra hợp đồng mẫu ở build(). URI, timeout và các quy tắc HTTP khác chưa được kiểm tra; production nên dùng builder của JDK cùng validation của API.",
         ),
       ],
       after: [
-        "Gặp: `StringBuilder`, `HttpRequest.newBuilder()`, Lombok `@Builder`. Builder thường đi cùng object **bất biến** (field `final`).",
+        "Java 21 có `java.net.http.HttpRequest.newBuilder()`; đó là Builder sẵn có nhưng không áp quy tắc Content-Type riêng bên trên. `StringBuilder` cũng dựng chuỗi từng bước. Builder thêm object trung gian và code quản lý lựa chọn. Hai tham số rõ nghĩa thì constructor hoặc record đủ dùng. Field final chưa đủ bất biến nếu còn giữ List hay Map đổi được: cần sao chép dữ liệu đầu vào.",
       ],
       trap: {
         title: "Builder cho class chỉ có 2 tham số",
@@ -280,7 +337,7 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
         question: "Lợi ích lớn nhất của việc kiểm tra trong `build()` là gì?",
         options: ["Chạy nhanh hơn", "Object không hợp lệ không bao giờ được tạo ra", "Không cần getter", "Tự sinh `equals`"],
         answer: 1,
-        explain: "Mọi quy tắc nằm ở một chỗ, và người dùng không thể giữ một object nửa vời.",
+        explain: "Quy tắc mẫu nằm ở build(): POST thiếu Content-Type không tạo được request. Các quy tắc khác vẫn phải được định nghĩa và kiểm tra riêng.",
       },
     },
     {
@@ -288,9 +345,9 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
       scene: "prototype",
       title: "Prototype: tạo object mới bằng cách sao chép",
       intro: [
-        "Builder dựng object từ đầu. Prototype đi đường ngược lại: lấy một object có sẵn rồi sao chép.",
-        "**Prototype** tạo object mới bằng cách **sao chép** một object mẫu thay vì dựng từ đầu. Hữu ích khi dựng tốn kém hoặc cấu hình phức tạp.",
-        "Điểm mấu chốt là sao chép **nông** (shallow) hay **sâu** (deep).",
+        "Backend bán hàng tạo bản nháp tài liệu cho từng đơn từ mẫu có sẵn. Sửa tag của đơn An không được làm đổi bản nháp của Bình.",
+        "Giống photocopy phiếu mẫu: mỗi khách cần phiếu riêng, không phải hai người cùng viết trên một phiếu. **Prototype** tạo object bằng cách sao chép mẫu thay vì dựng lại từ đầu.",
+        "Sao chép **nông** giữ tham chiếu tới dữ liệu bên trong. Sao chép **sâu** tạo bản riêng cho phần dữ liệu đổi được. Giá phải trả là thời gian và bộ nhớ sao chép; object nhỏ hoặc dữ liệu bất biến thì constructor hay dùng chung an toàn đơn giản hơn.",
         "Ví dụ đời thường: hai giỏ riêng chứa cùng một chai. Bỏ chai khỏi giỏ A thì giỏ B không đổi (hai giỏ là hai danh sách), nhưng dán lại nhãn lên chai thì cả hai giỏ cùng thấy (chai là một object dùng chung). `new ArrayList<>(tags)` giống chép giỏ chứ không chép chai.",
       ],
       widgetTitle: "Sao chép một Doc có danh sách tag",
@@ -310,7 +367,7 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
           [
             ask("Thêm tag vào bản gốc", ok("Đã chạy: bản sao vẫn là `[a]`.")),
             ask("Sửa bản sao", ok("Bản gốc không bị ảnh hưởng, vì hai bên là hai `List`.")),
-            ask("Tag là object đổi được, đổi tên tag của bản gốc", bad("Đã chạy với `class Tag { String name; }`: `new ArrayList<>(tags)` vẫn dùng chung cùng các `Tag`, nên bản sao thấy tên mới (`[A!]`). Với `String` hay record bất biến thì không sao. Muốn tách hẳn phải chép từng phần tử (`t.copy()`): bản sao sâu thật vẫn là `[a]`.")),
+            ask("Tag là object đổi được, đổi tên tag của bản gốc", bad("Đã chạy với `class Tag { String name; }`: `new ArrayList<>(tags)` vẫn dùng chung cùng các `Tag`, nên bản sao thấy tên mới (`[A!]`). Với `String` hay record mà mọi thành phần đều bất biến thì không sao; record chứa List đổi được vẫn chưa bất biến. Muốn tách hẳn phải chép từng phần tử (`t.copy()`): bản sao sâu thật vẫn là `[a]`.")),
           ],
           "Chép danh sách tách được danh sách, chưa tách được phần tử. Sao chép sâu thật chép cả phần tử.",
         ),
@@ -346,7 +403,7 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
       cheat: [
         { name: "Singleton", one: "Đúng một instance, có điểm truy cập chung.", say: "Em dùng enum hoặc holder idiom cho an toàn thread. Trong Spring em để container quản lý bean singleton thay vì tự viết, vì singleton tự viết là trạng thái toàn cục khó test." },
         { name: "Factory Method", one: "Tách new ra khỏi nơi dùng.", say: "Nơi dùng chỉ biết interface, còn loại cụ thể do factory quyết định. Thêm loại mới chỉ là thêm một class, nhưng em chỉ dùng khi thật sự có nhiều loại." },
-        { name: "Abstract Factory", one: "Tạo cả họ object khớp nhau.", say: "Khi cần một bộ sản phẩm luôn đi cùng nhau, như bộ widget theo theme, em dùng Abstract Factory để không thể trộn lẫn các họ." },
+        { name: "Abstract Factory", one: "Tạo cả họ object khớp nhau.", say: "Concrete factory giữ invariant cùng họ. Interface không tự cấm trộn sai. Dễ thêm họ mới, khó thêm loại sản phẩm mới." },
         { name: "Builder", one: "Dựng object nhiều tham số, kiểm tra ở build().", say: "Constructor nhiều tham số khó đọc và dễ đảo thứ tự. Builder cho mỗi giá trị một cái tên, và chặn object không hợp lệ ngay ở build()." },
         { name: "Prototype", one: "Tạo object mới bằng cách sao chép.", say: "Em chú ý sao chép nông hay sâu. Trong Java em dùng copy constructor thay cho clone() vì clone() chỉ chép nông và khó dùng đúng." },
       ],
@@ -372,8 +429,8 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
         summary: "Nhận ra dấu hiệu quan trọng hơn thuộc tên: một instance, che new, cả họ, nhiều tham số, hoặc sao chép.",
         items: [
           { q: "Cấu hình dùng chung cả ứng dụng, chỉ cần đúng một bản.", a: "Singleton", why: "Đúng một instance và có điểm truy cập chung." },
-          { q: "Nơi dùng chỉ nên biết `Notification`. Email hay SMS do lúc chạy quyết định, và sẽ thêm Zalo sau.", a: "Factory Method", why: "Che việc `new` class cụ thể khỏi nơi dùng." },
-          { q: "Một bộ giao diện gồm nút, checkbox, menu phải cùng theme sáng hoặc cùng theme tối.", a: "Abstract Factory", why: "Cả họ sản phẩm phải khớp nhau." },
+          { q: "OrderNotifier có method channel() mặc định tạo Email. SmsOrderNotifier override channel() để tạo Sms; luồng notifyUser() giữ nguyên.", a: "Factory Method", why: "Class con override method tạo sản phẩm của creator, không phải static factory hay registry." },
+          { q: "Bộ client charge, refund, verify phải cùng cổng Stripe hoặc cùng cổng VNPay.", a: "Abstract Factory", why: "Cả họ sản phẩm phải khớp nhau." },
           { q: "Object có 8 tham số, nhiều cái tuỳ chọn, và cần kiểm tra chéo trước khi tạo.", a: "Builder", why: "Dựng từng bước, kiểm tra ở `build()`." },
           { q: "Tạo hàng nghìn object gần giống nhau mà mỗi lần dựng từ đầu rất tốn kém.", a: "Prototype", why: "Sao chép từ một mẫu rẻ hơn dựng mới (nhớ chọn sao chép sâu nếu có dữ liệu thay đổi được)." },
         ],
@@ -383,11 +440,11 @@ String screen(Theme t) { return t.button().draw() + " + " + t.checkbox().draw();
   cards: [
     { q: "Singleton an toàn thread viết thế nào?", a: "Enum một phần tử hoặc holder idiom. Lazy không đồng bộ có thể tạo nhiều instance khi nhiều thread, và private constructor vẫn bị reflection phá. Enum chặn được cả reflection." },
     { q: "Vì sao Spring không cần Singleton viết tay?", a: "Bean mặc định đã là singleton do container quản lý, và có thể thay bằng bản giả khi test. Singleton tự viết là trạng thái toàn cục." },
-    { q: "Factory Method giúp gì?", a: "Nơi dùng chỉ biết interface. Thêm loại mới chỉ cần một class mới. Không có nhu cầu đổi thì cứ new (YAGNI)." },
+    { q: "Factory Method giúp gì?", a: "Creator có method tạo sản phẩm để class con override; method có thể có implementation mặc định. Static factory và registry không phải GoF Factory Method." },
     { q: "Abstract Factory khác Factory Method thế nào?", a: "Factory Method tạo một sản phẩm. Abstract Factory tạo cả họ sản phẩm khớp nhau. Dễ thêm họ mới, khó thêm loại sản phẩm mới." },
     { q: "Khi nào dùng Builder?", a: "Nhiều tham số, nhiều cái tuỳ chọn, hoặc cần kiểm tra chéo. Kiểm tra trong build() để object sai không tồn tại. Ít tham số thì constructor hoặc record." },
     { q: "Sao chép nông và sâu khác nhau thế nào?", a: "Nông chỉ chép tham chiếu nên phần tử bên trong dùng chung. Sâu chép cả phần bên trong. Trong Java ưu tiên copy constructor, không dựa vào clone()." },
   ],
   modelAnswer:
-    "Nhóm Creational lo việc tạo object. Singleton bảo đảm một instance: em dùng enum hoặc holder idiom cho an toàn thread, và trong Spring để container quản lý bean thay vì tự viết. Factory Method che việc new để nơi dùng chỉ biết interface, thêm loại mới chỉ là thêm một class. Abstract Factory tạo cả họ object khớp nhau, như bộ widget theo theme. Builder dựng object nhiều tham số và kiểm tra ở build(). Prototype tạo bản sao, và em chú ý sao chép nông hay sâu. Em chỉ áp dụng khi có nhu cầu thật, tránh thêm factory cho mọi class.",
+    "Nhóm Creational lo việc tạo object. Singleton bảo đảm một instance: em dùng enum hoặc holder idiom cho an toàn thread, và trong Spring để container quản lý bean thay vì tự viết. Factory Method che việc new để nơi dùng chỉ biết interface, thêm loại mới chỉ là thêm một class. Abstract Factory tạo cả họ object khớp nhau, như bộ client charge, refund và verify cùng cổng thanh toán. Builder dựng object nhiều tham số và kiểm tra quy tắc đã định nghĩa ở build(). Prototype tạo bản sao, và em chú ý sao chép nông hay sâu. Em chỉ áp dụng khi có nhu cầu thật, tránh thêm factory cho mọi class.",
 };

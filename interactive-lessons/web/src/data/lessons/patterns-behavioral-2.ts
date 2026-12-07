@@ -2,7 +2,7 @@ import timeline from "../timelines/patterns-behavioral-2.json";
 import type { Lesson, Scene } from "../types";
 import { ask, bad, ok, way } from "./pattern-kit";
 
-// Every Java snippet and output below was run on JDK 21 (Behavioral2.java: handler chain, Iterator with ConcurrentModificationException, chat mediator, record memento, Visitor vs sealed switch, expression tree).
+// Java fragments compiled and exercised on JDK 21; harness: omp-patterns-java/behavioral-2.
 export const patternsBehavioral2: Lesson = {
   slug: "patterns-behavioral-2",
   crumb: "Behavioral Patterns 2",
@@ -29,9 +29,11 @@ export const patternsBehavioral2: Lesson = {
       scene: "chain",
       title: "Chain of Responsibility: chuyền yêu cầu qua chuỗi xử lý",
       intro: [
-        "**Chain of Responsibility** chuyền yêu cầu qua một chuỗi handler. Mỗi handler tự quyết **xử lý và dừng**, hay **cho qua** handler kế tiếp. Ví dụ: xác thực, giới hạn tốc độ, kiểm tra dữ liệu.",
-        "Đây chính là **filter chain** của Servlet và Spring Security.",
-        "Giống đơn xin nghỉ đi qua trưởng nhóm, trưởng phòng, giám đốc: ai đủ thẩm quyền thì duyệt và dừng, không thì chuyển lên người kế tiếp.",
+        "Một đơn hàng đi vào hệ thống phải qua nhiều cửa kiểm: có khách không, có vượt giới hạn không, giỏ hàng có rỗng không. Viết một hàm `if` dài thì mỗi lần thêm một cửa lại phải mở hàm ra chen vào đúng chỗ.",
+        "Giống đơn hàng đi qua quầy kiểm vé, quầy kiểm hạn mức, rồi quầy kiểm món: quầy nào từ chối thì đơn không đi tiếp.",
+        "**Chain of Responsibility** chuyền yêu cầu qua chuỗi handler, tức từng bước xử lý. Mỗi bước có thể chặn hoặc chuyển tiếp. Ví dụ dùng `Optional<String>`: có kết quả là dừng, rỗng là cho qua.",
+        "Servlet `FilterChain` và Spring Security trong Spring Boot 3.x dùng ý tưởng này. Filter còn có thể chạy code trước và sau khi gọi bước kế tiếp; không phải cứ tạo response là tự động dừng.",
+        "Code dưới là mô phỏng: `customerId` và số lượt gọi do server cung cấp sau khi xác thực và đọc bộ đếm. Không tin hai giá trị này từ body. Kiểm tra ID không thay thế xác thực token hay quyền truy cập đơn.",
       ],
       board: {
         title: "Chain of Responsibility: dừng hoặc cho qua",
@@ -47,11 +49,13 @@ export const patternsBehavioral2: Lesson = {
               bad: ["Một handler dừng", "401, 429 hoặc 400"],
             },
             notes: ["Handler trả kết quả thì chuỗi dừng, `validate` không được gọi nữa. Trả rỗng thì cho qua."],
-            code: `for (Handler h : chain) {
-        var out = h.handle(r);
-        if (out.isPresent()) return out.get();
-      }
-      return "200 handled";`,
+            code: `String runChain(List<Handler> chain, Order order) {
+  for (Handler h : chain) {
+    var out = h.handle(order);
+    if (out.isPresent()) return out.get();
+  }
+  return "200 accepted";
+}`,
             takeaway: "Mỗi bước là một handler độc lập",
           },
           {
@@ -78,11 +82,12 @@ export const patternsBehavioral2: Lesson = {
       compare: [
         way(
           "Một hàm if dài",
-          `String handle(Req r) {
-  if (r.token() == null) return "401";
-  if (r.callsThisMinute() > 100) return "429";
-  if (r.body().isBlank()) return "400";      // thêm bước: sửa hàm lớn
-  return "200";
+          `record Order(String customerId, int callsThisMinute, List<String> items) {}
+String handle(Order o) {
+  if (o.customerId() == null || o.customerId().isBlank()) return "401 no customer";
+  if (o.callsThisMinute() > 100) return "429 too many requests";
+  if (o.items() == null || o.items().isEmpty()) return "400 empty order";
+  return "200 accepted";
 }`,
           [
             ask("Thêm bước kiểm tra IP", bad("Mở hàm lớn ra và chen vào đúng thứ tự.")),
@@ -92,20 +97,33 @@ export const patternsBehavioral2: Lesson = {
         ),
         way(
           "Chain of Responsibility",
-          `interface Handler { Optional<String> handle(Req r); }   // có kết quả: dừng. Rỗng: cho qua
-List<Handler> chain = List.of(auth, rateLimit, validate);
-for (Handler h : chain) { var out = h.handle(r); if (out.isPresent()) return out.get(); }
-return "200 handled";`,
+          `record Order(String customerId, int callsThisMinute, List<String> items) {}
+interface Handler { Optional<String> handle(Order o); }
+String handle(Order o) {
+  Handler auth = x -> x.customerId() == null || x.customerId().isBlank()
+      ? Optional.of("401 no customer") : Optional.empty();
+  Handler rateLimit = x -> x.callsThisMinute() > 100
+      ? Optional.of("429 too many requests") : Optional.empty();
+  Handler validate = x -> x.items() == null || x.items().isEmpty()
+      ? Optional.of("400 empty order") : Optional.empty();
+  List<Handler> chain = List.of(auth, rateLimit, validate);
+  for (Handler h : chain) {
+    var out = h.handle(o);
+    if (out.isPresent()) return out.get();
+  }
+  return "200 accepted";
+}`,
           [
-            ask("Chạy 4 request mẫu", ok("Đã chạy: không token ra `401 no token`, 500 lần/phút ra `429 too many requests`, body rỗng ra `400 empty body`, hợp lệ ra `200 handled`.")),
-            ask("Thêm bước kiểm tra IP", ok("Thêm một handler vào danh sách.")),
-            ask("Bật tắt một bước theo môi trường", ok("Dựng danh sách theo config hoặc profile, bỏ handler không cần ra khỏi list; không handler nào phải sửa. Đã chạy: request 500 lần/phút qua chain `[auth, rateLimit, validate]` ra `429 too many requests`, qua chain dev `[auth, validate]` ra `200 handled`.")),
+            ask("Chạy bốn đơn mẫu", ok("Đã chạy trên JDK 21: đơn hợp lệ ra `200 accepted`, thiếu khách ra `401 no customer`, giỏ rỗng ra `400 empty order`, đơn có số lượt 500 vượt giới hạn ra `429 too many requests`.")),
+            ask("Thêm cửa kiểm tra IP", ok("Thêm một handler vào danh sách.")),
+            ask("Bật tắt một cửa theo môi trường", ok("Dựng danh sách theo config hoặc profile. Không bỏ cửa xác thực hay phân quyền khỏi đường nhận request thật.")),
           ],
           "Mỗi bước là một handler độc lập, thêm bớt hay đổi thứ tự rất dễ.",
         ),
       ],
       after: [
-        "Gặp: `javax.servlet.Filter`, Spring `HandlerInterceptor`, Spring Security filter chain, các mức log.",
+        "Spring Boot 3.x dùng `jakarta.servlet.Filter`, không phải package `javax.servlet` của thế hệ cũ. Mẫu trên chỉ kiểm tra số lượt đã có; rate limiter thật phải cập nhật bộ đếm nguyên tử và chia sẻ hạn mức khi chạy nhiều máy.",
+        "Chi phí: thứ tự và lỗi nằm rải qua nhiều handler, khó lần vết hơn một hàm nhỏ. Chain vẫn có thể truyền context giữa các bước, như principal đã xác thực. Nếu chỉ có ba kiểm tra cố định thì một hàm `if` rõ ràng là đủ; không cần tách class chỉ để có pattern.",
       ],
       trap: {
         title: "Thứ tự handler quyết định kết quả",
@@ -128,15 +146,17 @@ return "200 handled";`,
       scene: "iterator",
       title: "Iterator: duyệt mà không lộ cấu trúc bên trong",
       intro: [
-        "Chain đưa một yêu cầu đi lần lượt qua các handler. Iterator đưa nơi dùng đi lần lượt qua các phần tử, mà không cần biết chúng được cất thế nào.",
-        "**Iterator** cho phép duyệt các phần tử của một tập hợp mà **không cần biết** nó là mảng, danh sách liên kết hay cây. Trong Java: `Iterable` và `Iterator`, và vòng `for-each` dùng đúng chúng.",
+        "Một job xuất đơn cần duyệt các chỉ số lô từ một đến bốn. Nếu mọi nơi tự giữ cận vòng lặp thì quy tắc kết thúc dễ lệch nhau.",
+        "Giống người phát số thứ tự: nơi nhận chỉ hỏi còn số không và lấy số tiếp, không cần biết số được cất trong hộp nào.",
+        "**Iterator** cho phép duyệt các phần tử của một tập hợp mà **không cần biết** nó là mảng, danh sách liên kết hay cây. Trong Java, `for-each` trên `Iterable` gọi `iterator()`. Với mảng, `for-each` không cần `Iterator`.",
       ],
       widgetTitle: "Duyệt một khoảng số",
       compare: [
         way(
           "Tự viết vòng duyệt",
-          `// người dùng phải biết cấu trúc bên trong
-for (int i = from; i < to; i++) { ... }      // mỗi cấu trúc một kiểu duyệt`,
+          `int sum = 0;
+for (int i = 1; i < 5; i++) sum += i;
+System.out.println("sum 1..4 = " + sum);`,
           [
             ask("Đổi cấu trúc dữ liệu (mảng sang cây)", bad("Sửa mọi vòng duyệt ở nơi dùng.")),
             ask("Dùng for-each", bad("Không dùng được vì class không là `Iterable`.")),
@@ -146,6 +166,8 @@ for (int i = from; i < to; i++) { ... }      // mỗi cấu trúc một kiểu d
         way(
           "Iterator",
           `class Range implements Iterable<Integer> {
+  private final int from, to;
+  Range(int from, int to) { this.from = from; this.to = to; }
   public Iterator<Integer> iterator() {
     return new Iterator<>() {
       int cur = from;
@@ -157,7 +179,9 @@ for (int i = from; i < to; i++) { ... }      // mỗi cấu trúc một kiểu d
     };
   }
 }
-for (int i : new Range(1, 5)) sum += i;`,
+int sum = 0;
+for (int i : new Range(1, 5)) sum += i;
+System.out.println("sum 1..4 = " + sum);`,
           [
             ask("Đổi cấu trúc dữ liệu", ok("Chỉ viết lại `iterator()`, nơi dùng không đổi.")),
             ask("Dùng for-each", ok("Dùng được. Đã chạy: `sum 1..4 = 10`.")),
@@ -168,13 +192,15 @@ for (int i : new Range(1, 5)) sum += i;`,
       ],
       after: [
         "`List`, `Set`, `Map.entrySet()` đều trả về `Iterator`. Muốn xoá phần tử khi duyệt thì dùng `iterator.remove()`: đã chạy, xoá `2` khỏi `[1, 2, 3, 4]` ra `[1, 3, 4]`.",
+        "Chi phí: iterator có trạng thái và có thể cấp phát object; `Range<Integer>` còn boxing số nguyên. Với một vòng lặp cận cố định, dùng `for` là đủ. Iterator trên dữ liệu DB không tự bảo đảm phân trang hay đóng connection.",
+        "Nhưng `remove()` là **optional operation**: không phải `Iterator` nào cũng hỗ trợ. `List.of(1, 2, 3)` là immutable, `iterator().remove()` ném `UnsupportedOperationException`. `CopyOnWriteArrayList` cũng vậy. Đọc hợp đồng collection trước khi xoá. Với `ArrayList`, gọi `next()` rồi `remove()` là hợp lệ; không gọi hai lần `remove()` cho cùng phần tử.",
       ],
       trap: {
         title: "Xoá trong for-each (fail-fast)",
-        text: "Gọi `list.remove()` giữa lúc `for-each` ném `ConcurrentModificationException`. Đã chạy: xoá `2` trong `[1, 2, 3, 4]` bị lỗi. Riêng xoá phần tử **gần cuối** (xoá `2` trong `[1, 2, 3]`) lại không báo lỗi. Lý do: việc kiểm tra list bị sửa nằm trong `next()`, còn sau khi xoá thì size còn 2, bằng đúng vị trí con trỏ, nên `hasNext()` trả `false` và vòng lặp dừng trước khi kịp gọi `next()`. Vì vậy lỗi lúc có lúc không (xem bài Collections).",
+        text: "Với `ArrayList`, gọi `list.remove()` giữa lúc `for-each` có thể ném `ConcurrentModificationException`; đây không phải bảo đảm cho mọi `List`. Đã chạy: xoá `2` trong `[1, 2, 3, 4]` bị lỗi. Riêng xoá phần tử **gần cuối** (xoá `2` trong `[1, 2, 3]`) lại không báo lỗi. Lý do: việc kiểm tra list bị sửa nằm trong `next()`, còn sau khi xoá thì size còn 2, bằng đúng vị trí con trỏ, nên `hasNext()` trả `false` và vòng lặp dừng trước khi kịp gọi `next()`. Vì vậy lỗi lúc có lúc không (xem bài Collections).",
       },
       quiz: {
-        question: "Cách an toàn để xoá phần tử khi đang duyệt một `List`?",
+        question: "Đang duyệt một `ArrayList` bằng iterator, vừa gọi `next()`. Cách xoá phần tử vừa nhận?",
         options: [
           "`list.remove()` bên trong for-each",
           "`iterator.remove()`",
@@ -182,7 +208,7 @@ for (int i : new Range(1, 5)) sum += i;`,
           "Không thể xoá",
         ],
         answer: 1,
-        explain: "`Iterator.remove()` cập nhật cả danh sách lẫn trạng thái của iterator nên không gây `ConcurrentModificationException`.",
+        explain: "Với `ArrayList`, `Iterator.remove()` xoá phần tử vừa nhận và cập nhật trạng thái iterator. Đây là thao tác tuỳ chọn, không phải cam kết cho mọi `List`: `List.of()` và `CopyOnWriteArrayList` không hỗ trợ.",
       },
     },
     {
@@ -190,34 +216,45 @@ for (int i : new Range(1, 5)) sum += i;`,
       scene: "mediator",
       title: "Mediator: một người điều phối thay vì nói chuyện chéo",
       intro: [
-        "Iterator giấu cách cất phần tử. Mediator giấu chuyện ai nói chuyện với ai.",
-        "**Mediator** gom việc giao tiếp giữa nhiều object vào **một object trung gian**, để chúng không phải biết nhau. N object nói chuyện chéo cần N × (N - 1) liên kết, qua mediator chỉ còn N.",
+        "Sau thanh toán, backend cần giữ hàng, tạo vận đơn, rồi gửi thư. Nếu kho tự gọi vận chuyển và vận chuyển tự gọi thư thì quy trình bị rải qua ba nơi.",
+        "Giống điều phối viên bếp: nhận phiếu, báo bếp nấu, gọi người giao, rồi báo khách. Đầu bếp không phải gọi từng người còn lại.",
+        "**Mediator** là object điều phối giao tiếp giữa các thành phần. Ví dụ này gọi các adapter đồng bộ trong cùng tiến trình. Không phải giao dịch phân tán được bảo đảm thành công toàn bộ.",
       ],
       widgetTitle: "Phòng chat",
       compare: [
         way(
           "Nói chuyện chéo",
-          `an.add(binh);   an.add(chi);       // mỗi người giữ tham chiếu tới mọi người còn lại
-binh.add(an);   binh.add(chi);`,
+          `void fulfill(String orderId) {
+  inventory.accept(orderId); // kho tự gọi shipping, shipping tự gọi email
+}`,
           [
-            ask("Thêm thành viên mới", bad("Phải sửa **mọi** thành viên cũ để biết người mới.")),
-            ask("Đổi quy tắc gửi tin", bad("Quy tắc nằm rải rác trong từng người.")),
+            ask("Thêm service mới (ví dụ loyalty)", bad("Phải tìm adapter nào đang giữ bước kế tiếp để nối thêm, dễ sót nhánh.")),
+            ask("Đổi quy tắc gửi tin", bad("Quy tắc nằm rải rác trong từng service.")),
           ],
-          "Mọi object phụ thuộc vào mọi object khác.",
+          "Bước tiếp theo nằm rải trong các adapter.",
         ),
         way(
           "Mediator",
-          `room.join("an"); room.join("binh"); room.join("chi");
-room.send("an", "hi all");       // ChatRoom quyết định ai nhận`,
+          `record FulfillmentMediator(
+    java.util.function.Consumer<String> inventory,
+    java.util.function.Consumer<String> shipping,
+    java.util.function.Consumer<String> email) {
+  void fulfill(String orderId) {
+    inventory.accept(orderId);
+    shipping.accept(orderId);
+    email.accept(orderId);
+  }
+}`,
           [
-            ask("Thêm thành viên mới", ok("Chỉ `room.join(...)`, thành viên cũ không đổi.")),
-            ask("Đổi quy tắc gửi tin", ok("Sửa trong `ChatRoom`. Đã chạy: `{an=[], binh=[an: hi all], chi=[an: hi all]}` (người gửi không nhận lại).")),
+            ask("Thêm service mới (ví dụ loyalty)", ok("Thêm bước vào mediator; kho và vận chuyển không phải biết loyalty.")),
+            ask("Đổi quy tắc gửi tin", ok("Sửa trong `FulfillmentMediator`. Đã chạy: `inventory:o1`, `shipping:o1`, `email:o1`, đúng thứ tự.")),
           ],
-          "Mỗi object chỉ biết mediator, quy tắc nằm một chỗ.",
+          "Mediator biết các adapter; adapter không phải biết nhau. Quy tắc nằm một chỗ.",
         ),
       ],
       after: [
-        "Gặp: phòng chat, đài kiểm soát không lưu (máy bay không nói chuyện với nhau mà qua đài). Message broker (Kafka, RabbitMQ) là Pub/Sub chứ không phải Mediator thuần. Khác Observer: Observer **một chiều, một tới nhiều**. Mediator **hai chiều** và có logic điều phối.",
+        "Mediator điều phối ai làm gì, theo thứ tự nào. Observer báo sự kiện cho bên đăng ký; Kafka và RabbitMQ là hạ tầng truyền tin, không tự định nghĩa quy trình nghiệp vụ. Mediator có thể nhận phản hồi hai chiều, nhưng không bắt buộc mọi lời gọi phải hai chiều.",
+        "Chi phí: điều phối tập trung dễ thành God class, tức class ôm quá nhiều trách nhiệm. Ví dụ này truyền lỗi ra caller: nếu tạo vận đơn lỗi thì không gửi thư, nhưng giữ hàng đã xảy ra. Trong production cần quyết định bù trừ, tính lặp an toàn và lưu tiến độ. Chỉ hai lời gọi cố định thì một service method đủ, không cần một tầng mediator mới.",
       ],
       trap: {
         title: "Mediator thành God class",
@@ -240,15 +277,16 @@ room.send("an", "hi all");       // ChatRoom quyết định ai nhận`,
       scene: "memento",
       title: "Memento: lưu và khôi phục trạng thái",
       intro: [
-        "Ở bài Behavioral 1, Command làm undo bằng cách **đảo thao tác**. Memento làm undo theo cách khác: **chụp lại** trạng thái.",
+        "Backend giữ bản nháp đơn: khách An có `sku-1`, rồi thêm nhầm `sku-2` và ghi chú giao gấp. Nút quay lại phải khôi phục cả món lẫn ghi chú, không chỉ đảo một lệnh.",
+        "Giống chụp ảnh bàn làm việc trước khi sắp xếp lại: nhìn ảnh để đặt mọi thứ về chỗ cũ. Memento chụp trạng thái; Command ở bài trước đảo thao tác.",
         "**Memento** chụp lại trạng thái của object vào một object **bất biến**, để khôi phục sau (undo, checkpoint), mà không phá đóng gói.",
       ],
       widgetTitle: "Hộp soạn thảo có checkpoint",
       compare: [
         way(
           "Lộ field ra ngoài để sao lưu",
-          `String backup = box.text;      // lộ field nội bộ
-box.text = backup;             // ai cũng sửa được trạng thái`,
+          `String backup = draft.customer;      // lộ field nội bộ
+draft.customer = backup;             // ai cũng sửa được trạng thái`,
           [
             ask("Thêm field mới vào trạng thái", bad("Mọi nơi tự sao lưu phải sửa theo.")),
             ask("Kiểm soát cái gì được lưu", bad("Không kiểm soát được vì field bị lộ.")),
@@ -257,18 +295,30 @@ box.text = backup;             // ai cũng sửa được trạng thái`,
         ),
         way(
           "Memento",
-          `record Snapshot(String text) {}          // bất biến
-Snapshot save() { return new Snapshot(text); }
-void restore(Snapshot s) { text = s.text(); }`,
+          `class OrderDraft {
+  private String customer = "An";
+  private List<String> items = new ArrayList<>(List.of("sku-1"));
+  private String note = "";
+  record Snapshot(String customer, List<String> items, String note) {
+    Snapshot { items = List.copyOf(items); }
+  }
+  Snapshot save() { return new Snapshot(customer, items, note); }
+  void restore(Snapshot s) {
+    customer = s.customer();
+    items = new ArrayList<>(s.items());
+    note = s.note();
+  }
+}`,
           [
-            ask("Thêm field mới vào trạng thái", ok("Chỉ sửa `save()` và `restore()` trong chính class.")),
-            ask("Khôi phục", ok("Đã chạy: gõ `Hello`, lưu, gõ thêm ` world` ra `Hello world`. `restore` đưa về `Hello`.")),
+            ask("Thêm field mới vào trạng thái", ok("Sửa schema `Snapshot`, `save()` và `restore()` trong chính class; bên giữ checkpoint không đọc field.")),
+            ask("Khôi phục", ok("Đã chạy: lưu snapshot, thêm `sku-2` và ghi chú `giao gấp`, rồi restore. Kết quả: `items=[sku-1], note=`. Snapshot cũng không cho sửa danh sách món.")),
           ],
           "Chỉ chính object biết cách lưu và khôi phục trạng thái của mình.",
         ),
       ],
       after: [
-        "Memento hay đi cùng Command để làm undo: Command đảo thao tác, Memento khôi phục nguyên trạng thái. Rollback của transaction cùng ý tưởng là quay về trạng thái trước.",
+        "Snapshot ở đây an toàn vì các phần tử là `String` bất biến. `record` chỉ làm field final, không tự sao chép sâu object mutable. Nếu món có số lượng mutable thì phải sao chép từng món. Restore bản nháp không hoàn tiền, không trả kho, không rollback tác động ngoài tiến trình; cần kiểm tra version nếu nhiều request sửa cùng bản nháp.",
+        "Chi phí: ví dụ chụp toàn bộ trạng thái; Memento không bắt buộc mọi implementation sao chép toàn bộ. Nếu trạng thái lớn (giỏ hàng 1000 món, form 50 field) và user thao tác liên tục thì bộ nhớ phình nhanh. Chỉ chụp khi cần (bước wizard, nút Lưu nháp), không chụp mỗi keystroke. Nếu vẫn nhiều, lưu delta hoặc giới hạn số snapshot.",
       ],
       trap: {
         title: "Lưu quá nhiều tốn bộ nhớ",
@@ -291,7 +341,8 @@ void restore(Snapshot s) { text = s.text(); }`,
       scene: "visitor",
       title: "Visitor: thêm thao tác mới mà không sửa các class",
       intro: [
-        "Bài Composite để lại một câu hỏi: cây object dễ thêm loại node nhưng khó thêm thao tác. Visitor giải đúng chỗ đó.",
+        "Backend báo giá đóng gói nhận mặt đáy tròn `Circle` và chữ nhật `Rect`. Hai loại này ổn định, nhưng liên tục thêm thao tác: tính diện tích vật liệu, xuất JSON, kiểm tra kích thước.",
+        "Giống hai mẫu phiếu cố định đi qua chuyên viên tính phí hoặc chuyên viên xuất hồ sơ. Thêm chuyên viên không cần đổi mẫu phiếu.",
         "**Visitor** tách **thao tác** khỏi cấu trúc object. Mỗi class hình chỉ có một method `accept(visitor)`, viết một lần. Mỗi thao tác mới (tính diện tích, xuất JSON) là một class visitor mới, có một method cho mỗi loại hình.",
         "Cơ chế gọi là **double dispatch** (chọn method hai lần). Gọi `shape.accept(v)`: lần một, Java chọn `accept` theo kiểu thật của shape (`Circle` hay `Rect`). Bên trong, `Circle.accept` gọi `v.visitCircle(this)`: lần hai, Java chọn `visitCircle` theo kiểu thật của visitor (`AreaVisitor` hay `JsonVisitor`). Hai lần chọn đó đưa tới đúng code cho đúng cặp (hình, thao tác) mà không cần `instanceof`.",
       ],
@@ -299,8 +350,14 @@ void restore(Snapshot s) { text = s.text(); }`,
       compare: [
         way(
           "Thêm method vào từng class",
-          `// muốn thêm thao tác "xuất JSON": sửa Circle, Rect, và mọi hình khác
-class Circle { double area() {...}  String toJson() {...} }`,
+          `record Circle(double r) {
+  double area() { return Math.PI * r * r; }
+  String toJson() { return "{\\"r\\":" + r + "}"; }
+}
+record Rect(double w, double h) {
+  double area() { return w * h; }
+  String toJson() { return "{\\"w\\":" + w + ",\\"h\\":" + h + "}"; }
+}`,
           [
             ask("Thêm thao tác mới", bad("Sửa **từng** class hình.")),
           ],
@@ -321,7 +378,7 @@ class AreaVisitor implements Visitor<Double> {
   public Double visitRect(Rect r)     { return r.w() * r.h(); }
 }`,
           [
-            ask("Thêm thao tác mới", ok("Viết thêm một visitor mới, các class hình không đổi. Đã chạy với hình tròn r = 1 và hình chữ nhật 2 × 3: `AreaVisitor` ra tổng diện tích `9.14` (π + 6). Thêm `JsonVisitor` ra `{\"circle\":1.0}` và `{\"rect\":[2.0,3.0]}`.")),
+            ask("Thêm thao tác mới", ok("Viết thêm một visitor mới, các class hình không đổi. Đã chạy với hình tròn r = 1 và hình chữ nhật 2 × 3: `AreaVisitor` ra tổng diện tích `9.14` (π + 6). Các kích thước mẫu đều dương và hữu hạn; API thật phải kiểm tra điều kiện này trước khi dựng object.")),
             ask("Thêm loại hình mới", bad("Phải thêm `visitTriangle` vào interface và sửa **mọi** visitor đang có.")),
           ],
           "Visitor dễ thêm thao tác, khó thêm loại hình. Kế thừa thông thường thì ngược lại: dễ thêm loại hình (một class con mới), khó thêm thao tác (sửa mọi class).",
@@ -330,6 +387,7 @@ class AreaVisitor implements Visitor<Double> {
       after: [
         "Lưu ý: Visitor cổ điển cần `accept()` trong mỗi class hình, nên không áp được cho class thư viện mà bạn không sửa được. Phần Java 21 ngay bên dưới cho cách ngắn hơn.",
         "Gặp: `FileVisitor` của `Files.walkFileTree`, trình biên dịch duyệt cây cú pháp.",
+        "Giới hạn: Visitor chỉ hợp khi **cấu trúc ổn định** và thao tác hay thêm. Nếu loại hình mới xuất hiện thường xuyên (thêm loại khuyến mãi mỗi sprint) thì Visitor phản tác dụng: mỗi loại mới buộc sửa mọi visitor. Khi đó dùng polymorphism thông thường nếu thao tác ổn định. `sealed + switch` cũng phải sửa mọi switch khi thêm loại mới, không xoá được chi phí đó.",
       ],
       trap: {
         title: "Visitor khi cấu trúc hay đổi",
@@ -354,6 +412,7 @@ class AreaVisitor implements Visitor<Double> {
           intro: [
             "Visitor cổ điển cần `accept()` trong mọi class hình và một interface visitor. Java 21 cho cách ngắn hơn với chính hai hình `Circle` và `Rect` ở trên.",
             "Khai báo `Shape` là **`sealed`** (kín): `sealed interface Shape permits Circle, Rect`. Nhờ vậy compiler biết **đúng những loại nào** implement `Shape`. Mỗi thao tác mới là một hàm `switch` theo kiểu, không cần `accept()` hay interface visitor.",
+            "Ví dụ: thay vì viết `AreaVisitor`, `JsonVisitor`, `ValidateVisitor` riêng, bạn viết `area(Shape s)`, `toJson(Shape s)`, `validate(Shape s)`, mỗi hàm một `switch` pattern matching. Compiler kiểm tra đủ trường hợp, không sót.",
           ],
           predict: {
             question: "Dùng `sealed interface Shape` và hàm `area` là một `switch` theo kiểu. Bạn thêm hình `Triangle` vào `permits` nhưng quên thêm nhánh cho nó trong `switch`. Chuyện gì xảy ra?",
@@ -400,7 +459,7 @@ static double area(Shape s) {
             ),
           ],
           after: [
-            "Cách `switch` vẫn cần bạn sửa được class hình để thêm `sealed`. Với class thư viện không sửa được thì dùng `switch` với `instanceof` pattern, chịu mất phần compiler kiểm tra đủ trường hợp.",
+            "Chỉ seal được hierarchy mình kiểm soát. Không thể tự ý seal class thư viện. Với hierarchy mở, `switch` theo kiểu cần nhánh `default`; compiler không bảo đảm bạn đã xử lý riêng mọi subtype. `null` vẫn gây `NullPointerException` trong ví dụ, nên API phải từ chối null trước đó.",
           ],
         },
       ],
@@ -410,37 +469,48 @@ static double area(Shape s) {
       scene: "interpreter",
       title: "Interpreter: biểu diễn ngữ pháp thành cây",
       intro: [
-        "Visitor duyệt một cây object có sẵn. Interpreter biến cả một biểu thức thành cây object.",
-        "**Interpreter** biểu diễn một ngôn ngữ nhỏ (luật, biểu thức) thành **cây object**, mỗi nút biết tự tính giá trị. Ví dụ `(2 + 3) * 4`.",
+        "Backend khuyến mãi kiểm tra: có mã và tổng ít nhất 100, hoặc không có mã và tổng ít nhất 200. Tổng dùng đơn vị nghìn đồng trong ví dụ, không dùng số thực tính tiền.",
+        "Giống ghép mảnh giấy điều kiện bằng kẹp VÀ, HOẶC, KHÔNG. Mỗi mảnh trả đúng hoặc sai, cả bảng ghép cho kết quả cuối.",
+        "**Interpreter** biểu diễn một ngôn ngữ nhỏ (luật, biểu thức) thành **cây object**, mỗi nút biết tự tính giá trị. Ở đây là cây điều kiện khuyến mãi, không phải bộ tính giá sau giảm.",
         "Hiếm khi tự viết trong thực tế, thường dùng thư viện có sẵn.",
         "Lưu ý khi so sánh bên dưới: Interpreter **không** lo việc đọc chuỗi `\"(2+3)*4\"`. Cần một parser riêng dựng chuỗi thành cây; Interpreter chỉ là phần cây tự tính giá trị. Ví dụ dựng cây bằng tay để thấy phần đó.",
       ],
-      widgetTitle: "Tính biểu thức (2 + 3) * 4",
+      widgetTitle: "Đánh giá luật khuyến mãi",
       compare: [
         way(
-          "Phân tích chuỗi bằng tay",
-          `// phân tích "(2+3)*4" bằng if, substring và vòng lặp lồng nhau`,
+          "Một luật cố định bằng if",
+          `boolean eligible(Ctx c) {
+  boolean hasCoupon = c.coupon() != null && !c.coupon().isBlank();
+  return (hasCoupon && c.orderTotal() >= 100)
+      || (!hasCoupon && c.orderTotal() >= 200);
+}`,
           [
-            ask("Thêm phép trừ", bad("Sửa bộ phân tích chuỗi, dễ hỏng thứ tự ưu tiên.")),
-            ask("Tái sử dụng biểu thức", bad("Phân tích lại từ chuỗi mỗi lần tính.")),
+            ask("Thêm loại luật mới (ví dụ khách VIP)", bad("Sửa hàm điều kiện. Với một luật cố định thì đây là cách ngắn, rõ.")),
+            ask("Tái sử dụng luật", bad("Có thể gọi lại hàm; nhưng chưa ghép được các nút luật theo cấu hình.")),
           ],
-          "Logic phân tích và tính toán lẫn vào nhau.",
+          "Một luật cố định không cần dựng cả cây object.",
         ),
         way(
           "Interpreter",
-          `interface Expr { int eval(); }
-record Num(int v) implements Expr { public int eval() { return v; } }
-record Add(Expr l, Expr r) implements Expr { public int eval() { return l.eval() + r.eval(); } }
-new Mul(new Add(new Num(2), new Num(3)), new Num(4)).eval();`,
+          `interface Expr { boolean eval(Ctx ctx); }
+record Ctx(String coupon, int orderTotal) {}
+record HasCoupon() implements Expr { public boolean eval(Ctx c) { return c.coupon() != null && !c.coupon().isBlank(); } }
+record TotalAtLeast(int min) implements Expr { public boolean eval(Ctx c) { return c.orderTotal() >= min; } }
+record And(Expr l, Expr r) implements Expr { public boolean eval(Ctx c) { return l.eval(c) && r.eval(c); } }
+record Or(Expr l, Expr r) implements Expr { public boolean eval(Ctx c) { return l.eval(c) || r.eval(c); } }
+record Not(Expr e) implements Expr { public boolean eval(Ctx c) { return !e.eval(c); } }
+Expr rule = new Or(new And(new HasCoupon(), new TotalAtLeast(100)),
+                   new And(new Not(new HasCoupon()), new TotalAtLeast(200)));`,
           [
-            ask("Thêm phép trừ", ok("Thêm `record Sub`, các nút khác không đổi.")),
-            ask("Tính biểu thức", ok("Đã chạy: `(2 + 3) * 4 = 20`. Cây dựng một lần, tính nhiều lần.")),
+            ask("Thêm loại luật mới (ví dụ khách VIP)", ok("Thêm `record IsVip`, các nút khác không đổi.")),
+            ask("Tính luật", ok("Đã chạy: `rule(coupon,150)=true`, `rule(null,150)=false`, `rule(null,250)=true`, `rule(coupon,50)=false`. Cây dựng một lần, đánh giá nhiều lần.")),
           ],
           "Mỗi quy tắc ngữ pháp là một class, thêm quy tắc không đụng nút cũ.",
         ),
       ],
       after: [
-        "Gặp: `Pattern` (regex), Spring Expression Language (SpEL) trong `@Value(\"#{...}\")` và `@PreAuthorize(\"hasRole('ADMIN')\")`.",
+        "Gặp: `Pattern` (regex), Spring Expression Language (SpEL) trong `@Value(\"#{1 + 2}\")` và `@PreAuthorize(\"hasRole('ADMIN')\")`.",
+        "Chi phí: cây tạo thêm object và các lần gọi; ngữ pháp lớn cần parser như ANTLR hoặc engine phù hợp. Với một luật cố định, giữ hàm boolean. Nếu nhận luật ngoài hệ thống, giới hạn độ sâu, kích thước và tập phép toán. Không đánh giá SpEL toàn quyền do người dùng gửi; có thể mở đường gọi method hay truy cập dữ liệu ngoài ý muốn.",
       ],
       takeaway: {
         lines: [
@@ -465,8 +535,8 @@ new Mul(new Add(new Num(2), new Num(3)), new Num(4)).eval();`,
       intro: ["Bấm từng dòng để xem câu nên nói ra miệng."],
       widgetTitle: "Bảng nhớ Behavioral (2)",
       cheat: [
-        { name: "Chain of Responsibility", one: "Chuyền yêu cầu qua chuỗi handler.", say: "Mỗi handler tự quyết xử lý và dừng, hay cho qua. Filter chain của Servlet và Spring Security là ví dụ, và thứ tự handler quyết định kết quả." },
-        { name: "Iterator", one: "Duyệt không lộ cấu trúc.", say: "Em implement Iterable để dùng được for-each. Muốn xoá khi duyệt thì dùng iterator.remove(), vì list.remove() trong for-each gây ConcurrentModificationException." },
+        { name: "Chain of Responsibility", one: "Chuyền yêu cầu qua chuỗi handler.", say: "Mỗi handler tự quyết xử lý và dừng, hay cho qua. Filter chain của Servlet và Spring Security là ví dụ, và thứ tự handler quyết định kết quả. Đặt thứ tự rõ ràng và định nghĩa context giữa các bước." },
+        { name: "Iterator", one: "Duyệt không lộ cấu trúc.", say: "Em implement Iterable để dùng được for-each. Với ArrayList, dùng iterator.remove() sau next() khi xoá lúc duyệt. remove() là optional: List.of và CopyOnWriteArrayList không hỗ trợ. Fail-fast chỉ giúp phát hiện lỗi, không bảo đảm luôn ném exception." },
         { name: "Mediator", one: "Một người điều phối.", say: "Thay vì các object nói chuyện chéo, chúng chỉ nói với mediator. Em giữ mediator chỉ điều phối để nó không thành God class." },
         { name: "Memento", one: "Lưu và khôi phục trạng thái.", say: "Snapshot là object bất biến do chính object tạo, nên khôi phục không phá đóng gói. Em giới hạn số snapshot hoặc lưu delta để đỡ tốn bộ nhớ." },
         { name: "Visitor", one: "Thêm thao tác, không sửa class.", say: "Visitor dễ thêm thao tác nhưng khó thêm loại class. Với Java 21, sealed interface kết hợp switch cho compiler kiểm tra đủ trường hợp." },
@@ -475,13 +545,13 @@ new Mul(new Add(new Num(2), new Num(3)), new Num(4)).eval();`,
       quiz: {
         question: "Chọn câu ĐÚNG về Observer và Mediator.",
         options: [
-          "Observer một chiều, một tới nhiều. Mediator hai chiều và có logic điều phối",
+          "Observer báo sự kiện cho bên đăng ký. Mediator tập trung logic điều phối",
           "Hai pattern hoàn toàn giống nhau",
           "Mediator luôn nhanh hơn Observer",
           "Observer chỉ dùng cho I/O",
         ],
         answer: 0,
-        explain: "Observer phát sự kiện một chiều. Mediator là điểm trung gian xử lý giao tiếp hai chiều giữa nhiều object.",
+        explain: "Observer báo sự kiện cho bên đăng ký. Mediator quyết định các thành phần phối hợp thế nào; không bắt buộc giao tiếp hai chiều.",
       },
     },
     {
@@ -493,24 +563,24 @@ new Mul(new Add(new Num(2), new Num(3)), new Num(4)).eval();`,
         choices: ["Chain of Responsibility", "Iterator", "Mediator", "Memento", "Visitor", "Interpreter"],
         summary: "Dấu hiệu: chuỗi xử lý, duyệt, điều phối, lưu trạng thái, thêm thao tác, hay ngữ pháp.",
         items: [
-          { q: "Yêu cầu HTTP đi qua xác thực, giới hạn tốc độ, rồi kiểm tra dữ liệu, mỗi bước có thể chặn lại.", a: "Chain of Responsibility", why: "Chuỗi handler, mỗi handler dừng hoặc cho qua." },
+          { q: "Đơn hàng phải qua xác thực, giới hạn tốc độ, rồi kiểm tra dữ liệu, mỗi bước có thể chặn lại.", a: "Chain of Responsibility", why: "Chuỗi handler, mỗi handler dừng hoặc cho qua." },
           { q: "Muốn dùng `for-each` trên một cấu trúc dữ liệu tự viết.", a: "Iterator", why: "Implement `Iterable` để duyệt không lộ cấu trúc." },
-          { q: "Nhiều thành viên chat, thêm người mới mà không phải sửa các thành viên cũ.", a: "Mediator", why: "Mọi tin nhắn đi qua một phòng chat trung gian." },
-          { q: "Soạn thảo cần checkpoint để quay về trạng thái trước đó.", a: "Memento", why: "Chụp trạng thái vào object bất biến rồi khôi phục." },
+          { q: "Nhiều service xử lý đơn hàng, thêm service mới mà không phải sửa các service cũ.", a: "Mediator", why: "Mọi tin nhắn đi qua một mediator trung gian." },
+          { q: "Form tạo đơn hàng nhiều bước cần checkpoint để quay về trạng thái trước đó.", a: "Memento", why: "Chụp trạng thái vào object bất biến rồi khôi phục." },
           { q: "Cây hình ổn định, nhưng thường xuyên cần thêm thao tác mới như xuất JSON, tính diện tích.", a: "Visitor", why: "Mỗi thao tác mới là một visitor, không sửa các class hình." },
-          { q: "Tính giá trị biểu thức `(2 + 3) * 4` bằng cây object.", a: "Interpreter", why: "Mỗi nút của ngữ pháp tự tính giá trị." },
+          { q: "Đánh giá luật khuyến mãi \"giảm 10% nếu đơn trên 500k và có mã SALE\" bằng cây object.", a: "Interpreter", why: "Mỗi nút của ngữ pháp tự tính giá trị." },
         ],
       },
     },
   ],
   cards: [
     { q: "Filter chain của Servlet là pattern nào?", a: "Chain of Responsibility. Mỗi filter xử lý và dừng, hoặc gọi filter kế tiếp. Thứ tự filter quyết định kết quả." },
-    { q: "Vì sao list.remove() trong for-each gây lỗi?", a: "for-each dùng Iterator fail-fast, phát hiện danh sách bị sửa ngoài iterator nên ném ConcurrentModificationException. Dùng iterator.remove(). Xoá phần tử gần cuối có thể không báo lỗi." },
-    { q: "Mediator khác Observer thế nào?", a: "Observer một chiều, một tới nhiều, subject không biết observer cụ thể là ai. Mediator là điểm trung gian hai chiều, có logic điều phối." },
+    { q: "Vì sao không nên list.remove() trong for-each trên ArrayList?", a: "Iterator của ArrayList có thể ném ConcurrentModificationException khi danh sách bị sửa ngoài nó, nhưng fail-fast không bảo đảm phát hiện mọi lần. Dùng iterator.remove() sau next(). List.of và CopyOnWriteArrayList không hỗ trợ iterator.remove()." },
+    { q: "Mediator khác Observer thế nào?", a: "Observer thông báo qua hợp đồng observer. Mediator tập trung logic ai gọi ai và theo thứ tự nào; không bắt buộc giao tiếp hai chiều." },
     { q: "Memento khác Command ở đâu?", a: "Command đảo thao tác bằng undo. Memento khôi phục nguyên trạng thái đã chụp. Hai pattern hay dùng cùng nhau cho undo." },
     { q: "Khi nào Visitor hợp lý?", a: "Cấu trúc class ổn định, thao tác hay thêm. Thêm loại class mới thì phải sửa mọi visitor. Java 21: sealed + switch cho compiler kiểm tra đủ trường hợp." },
     { q: "SpEL gần pattern nào?", a: "Interpreter: biểu thức được phân tích thành cây rồi tính. Ngữ pháp lớn thì dùng thư viện thay vì tự viết." },
   ],
   modelAnswer:
-    "Chain of Responsibility chuyền yêu cầu qua chuỗi handler, mỗi handler dừng hoặc cho qua, như filter chain của Servlet. Iterator cho duyệt mà không lộ cấu trúc, em dùng iterator.remove() khi xoá lúc duyệt. Mediator đưa giao tiếp chéo vào một điểm trung gian, em giữ nó chỉ điều phối. Memento lưu trạng thái vào object bất biến để khôi phục, hay đi cùng Command cho undo. Visitor dễ thêm thao tác nhưng khó thêm loại class, và Java 21 có sealed kết hợp switch để compiler kiểm tra đủ trường hợp. Interpreter biểu diễn ngữ pháp thành cây như SpEL, ngữ pháp lớn thì dùng thư viện.",
+    "Chain of Responsibility chuyền yêu cầu qua chuỗi handler, mỗi handler dừng hoặc cho qua, như filter chain của Servlet. Iterator cho duyệt mà không lộ cấu trúc, với ArrayList em dùng iterator.remove() sau next() khi xoá lúc duyệt, không áp dụng cho mọi List. Mediator đưa giao tiếp chéo vào một điểm trung gian, em giữ nó chỉ điều phối. Memento lưu trạng thái vào object bất biến để khôi phục, hay đi cùng Command cho undo. Visitor dễ thêm thao tác nhưng khó thêm loại class, và Java 21 có sealed kết hợp switch để compiler kiểm tra đủ trường hợp. Interpreter biểu diễn ngữ pháp thành cây như SpEL, ngữ pháp lớn thì dùng thư viện.",
 };

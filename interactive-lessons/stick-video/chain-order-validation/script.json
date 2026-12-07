@@ -1,0 +1,57 @@
+[
+  {
+    "say": "An ôm đơn hàng tới quầy. Bình mở giỏ kiểm tra ngay.",
+    "cap": "An ôm đơn hàng tới quầy. Bình mở giỏ kiểm tra ngay.",
+    "gap": 0.6
+  },
+  {
+    "say": "Khoan, đơn chưa có khách! Bình kiểm cả buổi rồi mới phải trả lại.",
+    "cap": "Khoan, đơn chưa có khách! Bình kiểm cả buổi rồi mới phải trả lại.",
+    "gap": 0.6
+  },
+  {
+    "say": "An xếp ba cửa: kiểm khách, kiểm hạn mức, rồi kiểm món.",
+    "cap": "An xếp 3 cửa: kiểm khách, kiểm hạn mức, rồi kiểm món.",
+    "gap": 0.6
+  },
+  {
+    "say": "Giống qua cổng soát vé. Cửa trước cho qua, mới tới cửa sau.",
+    "cap": "Giống qua cổng soát vé. Cửa trước cho qua, mới tới cửa sau.",
+    "gap": 0.6
+  },
+  {
+    "say": "Thiếu khách, cửa đầu trả bốn trăm lẻ một. Hai cửa sau không mở.",
+    "cap": "Thiếu khách, cửa đầu trả 401. Hai cửa sau không mở.",
+    "gap": 0.6
+  },
+  {
+    "say": "Đơn khác có khách, nhưng đã gọi năm trăm lượt. Cửa hạn mức chặn lại.",
+    "cap": "Đơn khác có khách, nhưng đã gọi 500 lượt. Cửa hạn mức chặn lại.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình cất kính kiểm món. Đơn bị chặn thì không cần soi giỏ nữa.",
+    "cap": "Bình cất kính kiểm món. Đơn bị chặn thì không cần soi giỏ nữa.",
+    "gap": 0.6
+  },
+  {
+    "say": "Đơn hợp lệ qua đủ ba cửa, nhận hai trăm. Không được đảo cửa tuỳ tiện.",
+    "cap": "Đơn hợp lệ qua đủ 3 cửa, nhận 200. Không được đảo cửa tuỳ tiện.",
+    "gap": 0.6
+  },
+  {
+    "say": "Cách chuyền này gọi là chên ợp rì spon si bi li ti. Mỗi cửa dừng hoặc cho qua.",
+    "cap": "Cách chuyền này gọi là Chain of Responsibility. Mỗi cửa dừng hoặc cho qua.",
+    "gap": 0.6
+  },
+  {
+    "say": "Nhưng chỉ vài kiểm tra cố định, giữ một hàm ngắn cũng đủ. Tách nhiều cửa sẽ khó lần lỗi.",
+    "cap": "Nhưng chỉ vài kiểm tra cố định, giữ một hàm ngắn cũng đủ. Tách nhiều cửa sẽ khó lần lỗi.",
+    "gap": 0.6
+  },
+  {
+    "say": "Trong Giava, mỗi cửa là hen đờ lơ. Hàm răn chên chạy đúng thứ tự ấy.",
+    "cap": "Trong Java, mỗi cửa là Handler. Hàm runChain chạy đúng thứ tự ấy.",
+    "gap": 0.6
+  }
+]
