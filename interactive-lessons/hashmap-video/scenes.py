@@ -218,8 +218,8 @@ SCENES = [
         box("tf-meas", 240, 230, 1440, 230, win("đo trên JDK 21: dồn key cùng hashCode vào một bucket") + code(
             "table 64 ô:  node 1-8: list · node 9 → TreeNode\n"
             "table 16 ô:  node 9 → resize 32 · node 10 → resize 64 · node 11 → TreeNode"), "cyan", "code"),
-        el("tf-k1", 0, 600, 1920, None, letters("Trên 8 thành cây, còn 6 thì về list"), "take r"),
-        el("tf-k2", 0, 720, 1920, None, "khoảng đệm 6 ↔ 8 tránh chuyển qua lại liên tục", "take-sm r"),
+        el("tf-k1", 0, 600, 1920, None, letters("Resize tách bin: nhóm ≤ 6 về list"), "take r"),
+        el("tf-k2", 0, 720, 1920, None, "xoá khỏi cây: xét hình dạng, không đếm đúng 6 node", "take-sm r"),
         wires(*[arrow(f"tf-e{a}{b}", [(TREE[a][0], TREE[a][1] + 25), (TREE[b][0], TREE[b][1] - 25)], "muted", head=False)
                 for a, b in TREE_EDGES]),
     ]), beats=[
@@ -241,8 +241,8 @@ SCENES = [
          [OUT("#tf-bk, " + ", ".join(f"#tf-n{i}" for i in range(1, 10)) + ", " + ", ".join(f"#tf-t{k}" for k in range(9))
               + ", " + ", ".join(f"#tf-e{a}{b}" for a, b in TREE_EDGES) + ", #tf-lab, #tf-cond", "blur", 0, 0.45),
           IN("#tf-meas", "up", 0.8, 0.7)]),
-        ("Trên tám node mới thành cây, còn sáu node thì quay về list. Khoảng đệm này tránh chuyển qua lại liên tục.",
-         "Trên 8 node mới thành cây, còn 6 thì quay về list. Khoảng đệm tránh chuyển qua lại liên tục.",
+        ("Trên tám node mới thành cây khi bảng đủ lớn. Khi resize tách bin, mỗi nhóm còn tối đa sáu node thì về list. Xoá khỏi cây thì xét hình dạng, không đếm đúng sáu node.",
+         "Resize tách bin: nhóm ≤ 6 về list. Xoá khỏi cây xét hình dạng, không đếm đúng 6.",
          [DIM("#tf-meas", 0, 0.3), TYPE("#tf-k1", 0.3, 0.035), IN("#tf-k2", "blur", 2.6)]),
     ]),
     # ------------------------------------------------------------ resize

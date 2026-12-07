@@ -72,7 +72,7 @@ SCENES = [
         chip("ex-c3", 1260, 360, "3. Rows ước lượng và actual", "violet"), chip("ex-c4", 1260, 440, "4. Execution Time", "green"),
         el("ex-cond", 160, 455, 1000, None, "Index Cond: dùng để đi trong index · Filter: lọc sau khi đã lấy dòng", "note left r"),
         card4("ex-k", 160, 520, 380, 230, 26, [("grid", "Seq Scan", "đọc cả bảng"), ("tree", "Index Scan", "ít dòng"),
-                                                ("shapes", "Bitmap Scan", "số dòng vừa phải"), ("shield", "Index Only Scan", "không đụng bảng")]),
+                                                ("shapes", "Bitmap Scan", "số dòng vừa phải"), ("shield", "Index Only Scan", "xem Heap Fetches")]),
         el("ex-warn", 160, 790, 1600, None, "EXPLAIN chỉ lập kế hoạch. EXPLAIN ANALYZE chạy thật: với UPDATE, DELETE bọc trong BEGIN ... ROLLBACK", "warnbox r"),
     ]), beats=[
         ("Phần hai: đọc explain analyze. Explain chỉ lập kế hoạch, còn explain analyze chạy thật và cho thời gian thực tế.",
@@ -85,8 +85,8 @@ SCENES = [
         ("Index cond là điều kiện dùng để đi trong index, còn filter là lọc sau khi đã lấy dòng. Có index chưa chắc mọi điều kiện đều dùng index.",
          "Index Cond đi trong index, Filter lọc sau khi đã lấy dòng.",
          [IN("#ex-cond", "up", 0.4)]),
-        ("Các loại scan hay gặp: sequential scan đọc cả bảng, index scan, bitmap scan, và tốt nhất là index only scan, không cần đụng tới bảng.",
-         "Seq Scan đọc cả bảng · Index Scan · Bitmap Scan · Index Only Scan không đụng bảng.",
+        ("Các loại scan hay gặp: sequential scan đọc cả bảng, index scan, bitmap scan, và index only scan. Index only scan vẫn có thể đọc bảng để kiểm tra visibility; hãy xem Heap Fetches.",
+         "Index Only Scan vẫn có thể đọc heap để kiểm visibility; xem Heap Fetches.",
          [IN("#ex-k0", "pop", 0.4), IN("#ex-k1", "pop", 3.4), IN("#ex-k2", "pop", 4.8), IN("#ex-k3", "pop", 6.6)]),
         ("Cẩn thận: explain analyze chạy thật. Với update hay delete, hãy bọc trong begin và rollback.",
          "Cẩn thận: ANALYZE chạy thật. UPDATE, DELETE hãy bọc trong BEGIN và ROLLBACK.",
@@ -147,7 +147,7 @@ SCENES = [
          [IN("#ni-s1", "left", 0.5), IN("#ni-s2", "left", 7.0)]),
     ]),
     # ------------------------------------------------------------ covering and clustered
-    dict(id="covering", world=(1920, 1080), hud=hud("cv", "Covering index", "Đọc từ index, không sang bảng"), cam="".join([
+    dict(id="covering", world=(1920, 1080), hud=hud("cv", "Covering index", "Đủ cột; còn phụ thuộc visibility map"), cam="".join([
         box("cv-r1", 160, 190, 1600, 80, "<b>select customer_id, created_at · Index Only Scan · Heap Fetches 0</b>", "green", "card"),
         box("cv-r2", 160, 290, 1600, 80, "<b>thêm cột total · Bitmap Heap Scan · phải đọc bảng</b>", "red", "card"),
         box("cv-r3", 160, 390, 1600, 80, "<b>index ... include (total) · lại Index Only Scan</b>", "green", "card"),
@@ -157,8 +157,8 @@ SCENES = [
         gnode("cv-pg", 1000, 690, 760, 100, "PostgreSQL: heap, index trỏ tới dòng", "violet"),
         el("cv-pk", 160, 830, 1600, None, "InnoDB: secondary index lưu PK nên tra thêm một lần · PK nên ngắn và tăng dần, UUID v4 ngẫu nhiên gây page split", "note left r"),
     ]), beats=[
-        ("Phần năm: covering index. Nếu index chứa đủ mọi cột query cần, database không phải sang bảng nữa: index only scan, không có dòng nào phải đọc thêm.",
-         "Phần 5: index chứa đủ cột query cần thì không phải sang bảng: Index Only Scan.",
+        ("Phần năm: covering index. Index chứa đủ mọi cột query cần mới đủ điều kiện index only scan. Chỉ tránh đọc bảng với page đã được đánh dấu all visible.",
+         "Đủ cột mới đủ điều kiện Index Only Scan; page all-visible mới tránh heap.",
          [IN("#cv-hud", "left", 0.1), IN("#cv-r1", "left", 0.5)]),
         ("Thêm cột total mà index không có, thì phải đọc bảng. Thêm include total vào index, lại được index only scan.",
          "Thêm cột total ngoài index thì phải đọc bảng; INCLUDE (total) thì lại Index Only Scan.",
