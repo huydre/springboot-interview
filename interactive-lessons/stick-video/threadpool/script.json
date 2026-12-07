@@ -1,0 +1,13 @@
+[
+ {"say": "Ngân hàng có hai quầy mở sẵn, An và Bình. Đó là co: hai thoét luôn chạy.", "cap": "Ngân hàng có hai quầy mở sẵn, An và Bình. Đó là core: 2 thread luôn chạy.", "gap": 0.5},
+ {"say": "Ghế chờ có mười chỗ. Đó là kiu.", "cap": "Ghế chờ có 10 chỗ. Đó là queue.", "gap": 0.5},
+ {"say": "Thêm hai quầy dự phòng, tổng tối đa bốn quầy. Đó là mác.", "cap": "Thêm hai quầy dự phòng, tổng tối đa 4 quầy. Đó là max.", "gap": 0.7},
+ {"say": "Giờ hai mươi khách tới cùng lúc.", "cap": "Giờ 20 khách tới cùng lúc.", "gap": 0.5},
+ {"say": "Khách một và hai vào thẳng quầy của An và Bình.", "cap": "Khách 1 và 2 vào thẳng quầy của An và Bình.", "gap": 0.4},
+ {"say": "Khách ba tới mười hai ngồi kín mười ghế chờ.", "cap": "Khách 3 tới 12 ngồi kín 10 ghế chờ.", "gap": 0.5},
+ {"say": "Ghế đầy rồi, ngân hàng mới mở hai quầy dự phòng, cho khách mười ba và mười bốn.", "cap": "Ghế đầy rồi, ngân hàng mới mở hai quầy dự phòng, cho khách 13 và 14.", "gap": 0.5},
+ {"say": "Khách mười lăm tới hai mươi bị từ chối ngay ở cửa.", "cap": "Khách 15 tới 20 bị từ chối ngay ở cửa.", "gap": 0.8},
+ {"say": "Để ý: khách mười ba tới sau, nhưng được phục vụ trước khách ba đang ngồi chờ.", "cap": "Để ý: khách 13 tới sau, nhưng được phục vụ trước khách 3 đang ngồi chờ.", "gap": 0.6},
+ {"say": "Pun lấp đầy hàng chờ trước, rồi mới thêm thoét.", "cap": "Pool lấp đầy hàng chờ trước, rồi mới thêm thread.", "gap": 0.8},
+ {"say": "Nên đừng dùng hàng chờ không giới hạn: ghế không bao giờ đầy, quầy dự phòng không bao giờ mở, khách cứ dồn tới khi hết bộ nhớ.", "cap": "Nên đừng dùng hàng chờ không giới hạn: ghế không bao giờ đầy, quầy dự phòng không bao giờ mở, khách cứ dồn tới khi hết bộ nhớ."}
+]

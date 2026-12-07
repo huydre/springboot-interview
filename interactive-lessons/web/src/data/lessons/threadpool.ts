@@ -7,8 +7,9 @@ export const threadpool: Lesson = {
   slug: "threadpool",
   crumb: "ThreadPoolExecutor",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
+  // flow.mp4 is the stick-figure clip rendered in stick-video/threadpool, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/threadpool-executor",
-  videoVersion: "9963588a",
+  videoVersion: "a82c93b5",
   scenes: timeline as Scene[],
   title: "ThreadPoolExecutor: core → queue → max → reject",
   subtitle:
