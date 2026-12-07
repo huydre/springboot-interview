@@ -1,0 +1,62 @@
+[
+  {
+    "say": "Rạp chiếu phim mở bán vé suất tối. Ghế a một chỉ có một, nhưng hai khách bấm đặt cùng lúc.",
+    "cap": "Rạp chiếu phim mở bán vé suất tối. Ghế A1 chỉ có một, nhưng hai khách bấm đặt cùng lúc.",
+    "gap": 0.6
+  },
+  {
+    "say": "An nhìn bảng: ghế còn trống. Bình cũng nhìn bảng: ghế còn trống.",
+    "cap": "An nhìn bảng: ghế còn trống. Bình cũng nhìn bảng: ghế còn trống.",
+    "gap": 0.5
+  },
+  {
+    "say": "An ghi tên mình. Bình cũng ghi tên mình, đè lên.",
+    "cap": "An ghi tên mình. Bình cũng ghi tên mình, đè lên.",
+    "gap": 0.7
+  },
+  {
+    "say": "Hai người cùng có vé, nhưng chỉ có một ghế.",
+    "cap": "Hai người cùng có vé, nhưng chỉ có một ghế.",
+    "gap": 0.8
+  },
+  {
+    "say": "Lỗi này tên là chéc then áct: kiểm tra rồi mới làm, hai bước tách rời.",
+    "cap": "Lỗi này tên là check-then-act: kiểm tra rồi mới làm, hai bước tách rời.",
+    "gap": 0.6
+  },
+  {
+    "say": "Cách sửa: một nhân viên giữ sổ, ai đến trước được ghi, người sau xếp hàng.",
+    "cap": "Cách sửa: một nhân viên giữ sổ, ai đến trước được ghi, người sau xếp hàng.",
+    "gap": 0.6
+  },
+  {
+    "say": "Nhưng khách giữ ghế năm phút để thanh toán. Hết hạn thì người khác được giữ lại.",
+    "cap": "Nhưng khách giữ ghế 5 phút để thanh toán. Hết hạn thì người khác được giữ lại.",
+    "gap": 0.5
+  },
+  {
+    "say": "Mỗi ghế có một mã giữ chỗ. Xác nhận phải mang đúng mã đó và còn hạn.",
+    "cap": "Mỗi ghế có một mã giữ chỗ. Xác nhận phải mang đúng mã đó và còn hạn.",
+    "gap": 0.6
+  },
+  {
+    "say": "An giữ mã hát một, hết hạn, Bình giữ mã hát hai. An quay lại bấm xác nhận hát một: bị từ chối.",
+    "cap": "An giữ mã H1, hết hạn, Bình giữ mã H2. An quay lại bấm xác nhận H1: bị từ chối.",
+    "gap": 0.7
+  },
+  {
+    "say": "Trong Gia va, cái sổ đó là một con cơ rần hát máp, và mỗi lần đổi trạng thái là một com piu.",
+    "cap": "Trong Java, cái sổ đó là một ConcurrentHashMap, và mỗi lần đổi trạng thái là một compute.",
+    "gap": 0.6
+  },
+  {
+    "say": "Com piu đọc, tính, ghi trong một bước, không ai chen vào giữa.",
+    "cap": "Compute đọc, tính, ghi trong một bước, không ai chen vào giữa.",
+    "gap": 0.8
+  },
+  {
+    "say": "Đó là com piu: một ghế chỉ bán cho một người, giữ chỗ có hạn, xác nhận đúng mã.",
+    "cap": "Đó là compute: một ghế chỉ bán cho một người, giữ chỗ có hạn, xác nhận đúng mã.",
+    "gap": 0.7
+  }
+]

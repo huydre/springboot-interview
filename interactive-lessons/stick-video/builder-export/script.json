@@ -1,0 +1,57 @@
+[
+  {
+    "say": "An vừa nối nút xuất báo cáo cho cửa hàng.",
+    "cap": "An nối nút xuất báo cáo",
+    "gap": 0.7
+  },
+  {
+    "say": "Bình thử gửi yêu cầu, máy chủ từ chối ngay.",
+    "cap": "Bình gửi thử: API từ chối",
+    "gap": 0.7
+  },
+  {
+    "say": "Có đường dẫn rồi, sao vẫn lỗi nhỉ?",
+    "cap": "Có URL, sao vẫn lỗi?",
+    "gap": 0.7
+  },
+  {
+    "say": "Phiếu này gửi bằng pốt, nhưng thiếu dòng kiểu nội dung.",
+    "cap": "POST thiếu Content-Type",
+    "gap": 0.7
+  },
+  {
+    "say": "Đó là luật riêng của dịch vụ xuất báo cáo này.",
+    "cap": "Hợp đồng API, không phải luật chung HTTP",
+    "gap": 0.7
+  },
+  {
+    "say": "Bình đưa An phiếu gọi món, mỗi lựa chọn một ô.",
+    "cap": "Phiếu gọi món: mỗi lựa chọn một ô",
+    "gap": 0.7
+  },
+  {
+    "say": "An điền cách gửi, kiểu nội dung và hạn chờ năm giây.",
+    "cap": "method, header, timeout(5)",
+    "gap": 0.7
+  },
+  {
+    "say": "Bấm biu, phiếu thiếu dòng bắt buộc bị chặn ngay.",
+    "cap": "build(): thiếu header thì từ chối",
+    "gap": 0.7
+  },
+  {
+    "say": "Điền đủ rồi bấm lại, yêu cầu mới được tạo.",
+    "cap": "Đủ Content-Type: tạo request",
+    "gap": 0.7
+  },
+  {
+    "say": "Đây là biu đơ, gom lựa chọn rồi kiểm tra trước khi dựng.",
+    "cap": "Builder: dựng từng bước, kiểm tra ở build()",
+    "gap": 0.7
+  },
+  {
+    "say": "Trong bài, xem lớp hát tê tê pê ri quét, chấm biu đơ.",
+    "cap": "Code: HttpRequest.Builder",
+    "gap": 0.7
+  }
+]

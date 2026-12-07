@@ -1,0 +1,52 @@
+[
+  {
+    "say": "An nhận đơn hai ký. Bình hỏi phí giao hoả tốc bao nhiêu.",
+    "cap": "An nhận đơn 2 kg. Bình hỏi phí EXPRESS bao nhiêu.",
+    "gap": 0.6
+  },
+  {
+    "say": "An mở hàm tính phí, dò từng nhánh íp eo mới ra giá.",
+    "cap": "An mở fee(), dò từng nhánh if/else mới ra giá.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình thêm giao trong ngày. An lại sửa hàm cũ, sợ làm sai giá thường.",
+    "cap": "Thêm SAME_DAY lại phải sửa fee(), dễ ảnh hưởng STANDARD.",
+    "gap": 0.6
+  },
+  {
+    "say": "Giống quầy cà phê: khách chọn món, nhân viên lấy đúng công thức.",
+    "cap": "Như quầy cà phê: chọn món rồi lấy đúng công thức.",
+    "gap": 0.6
+  },
+  {
+    "say": "An tách mỗi cách tính thành một thẻ, cùng nhận cân nặng và trả phí.",
+    "cap": "Mỗi Shipping nhận weightG và trả phí.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình chọn thẻ hoả tốc. Hai ký ra năm mươi nghìn.",
+    "cap": "EXPRESS, 2000 g: 30000 + 2000 * 10 = 50000.",
+    "gap": 0.6
+  },
+  {
+    "say": "Thêm giao trong ngày thì thêm thẻ. Hai ký ra chín mươi nghìn.",
+    "cap": "Thêm SAME_DAY: 50000 + 2000 * 20 = 90000.",
+    "gap": 0.6
+  },
+  {
+    "say": "Tên cách tách này là xờ tra tơ gi. Mỗi cách tính độc lập, chọn lúc chạy.",
+    "cap": "Strategy: mỗi cách tính độc lập, chọn lúc chạy.",
+    "gap": 0.6
+  },
+  {
+    "say": "Chỉ một cách tính thì viết thẳng. Tên lạ gửi vào phải báo lỗi.",
+    "cap": "Một cách: viết thẳng. Loại không hỗ trợ: báo lỗi.",
+    "gap": 0.6
+  },
+  {
+    "say": "Trong Giava, bảng tên là máp, kiểu xờ trinh và síp ping. Hàm phí tên phi.",
+    "cap": "Trong Java: Map<String, Shipping> table; gọi Shipping.fee(weightG).",
+    "gap": 0.6
+  }
+]
