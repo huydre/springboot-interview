@@ -23,7 +23,7 @@ export const sqlOptimize: Lesson = {
   slug: "sql-optimize",
   crumb: "Index và Execution Plan",
   videoDir: "/videos/sql-optimize",
-  videoVersion: "0b64e5a0",
+  videoVersion: "60aec884",
   scenes: timeline as Scene[],
   title: "Index và Execution Plan",
   subtitle:

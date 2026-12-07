@@ -15,36 +15,36 @@
     "id": "coalesce-nullif",
     "chapter": "02 · COALESCE và NULLIF",
     "start": 53.9,
-    "end": 85.11
+    "end": 89.99
   },
   {
     "id": "cast-type",
     "chapter": "03 · CAST, đổi kiểu dữ liệu",
-    "start": 85.11,
-    "end": 121.12
+    "start": 89.99,
+    "end": 126.0
   },
   {
     "id": "string-functions",
     "chapter": "04 · Hàm chuỗi",
-    "start": 121.12,
-    "end": 154.73
+    "start": 126.0,
+    "end": 159.61
   },
   {
     "id": "date-functions",
     "chapter": "05 · Hàm ngày tháng",
-    "start": 154.73,
-    "end": 192.74
+    "start": 159.61,
+    "end": 197.62
   },
   {
     "id": "age-and-report",
     "chapter": "06 · AGE và báo cáo",
-    "start": 192.74,
-    "end": 226.11
+    "start": 197.62,
+    "end": 230.99
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 226.11,
-    "end": 247.75
+    "start": 230.99,
+    "end": 252.63
   }
 ]

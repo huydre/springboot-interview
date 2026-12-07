@@ -9,7 +9,7 @@ export const testing: Lesson = {
   crumb: "Testing Spring Boot",
   videoDir: "/videos/testing-spring-boot",
   // Per-scene clips cut by `video-kit/pipeline.py testing-video publish`, which also rewrites videoVersion.
-  videoVersion: "ee7a061c",
+  videoVersion: "6cc52141",
   scenes: timeline as Scene[],
   title: "Testing Spring Boot",
   subtitle:

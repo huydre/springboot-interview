@@ -39,18 +39,18 @@
     "id": "index-cost",
     "chapter": "06 · Index không miễn phí",
     "start": 157.84,
-    "end": 186.7
+    "end": 191.58
   },
   {
     "id": "composite-fk",
     "chapter": "07 · Index nhiều cột và khoá ngoại",
-    "start": 186.7,
-    "end": 213.24
+    "start": 191.58,
+    "end": 218.12
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 213.24,
-    "end": 234.48
+    "start": 218.12,
+    "end": 239.36
   }
 ]
