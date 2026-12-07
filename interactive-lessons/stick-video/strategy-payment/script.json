@@ -40,13 +40,13 @@
     "gap": 0.6
   },
   {
-    "say": "Chỉ một cách tính thì viết thẳng. Tên lạ gửi vào phải báo lỗi.",
+    "say": "Chỉ có một cách tính thì cứ viết thẳng. Gửi tên lạ vào thì phải báo lỗi.",
     "cap": "Một cách: viết thẳng. Loại không hỗ trợ: báo lỗi.",
     "gap": 0.6
   },
   {
-    "say": "Trong Giava, bảng tên là máp, kiểu xờ trinh và síp ping. Hàm phí tên phi.",
-    "cap": "Trong Java: Map<String, Shipping> table; gọi Shipping.fee(weightG).",
+    "say": "Trong code, mỗi thẻ là một síp ping, cất trong máp theo tên. Gọi phi là ra phí.",
+    "cap": "Map<String, Shipping> table; table.get(type).fee(weightG)",
     "gap": 0.6
   }
 ]

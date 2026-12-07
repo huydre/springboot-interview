@@ -6,8 +6,9 @@ import { ask, bad, ok, way } from "./pattern-kit";
 export const patternsStructural: Lesson = {
   slug: "patterns-structural",
   crumb: "Structural Patterns",
+  // proxy.mp4 is the stick-figure clip rendered in stick-video/transaction-proxy, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-structural",
-  videoVersion: "e7f7e107",
+  videoVersion: "ebe6a128",
   scenes: timeline as Scene[],
   title: "Design Patterns 2: Structural, ghép object",
   subtitle:
