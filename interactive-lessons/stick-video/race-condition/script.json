@@ -1,0 +1,12 @@
+[
+ {"say": "Kho còn đúng năm hộp sữa. An và Bình cùng nhận một đơn, cùng một lúc.", "cap": "Kho còn đúng năm hộp sữa. An và Bình cùng nhận một đơn, cùng một lúc.", "gap": 0.55},
+ {"say": "An nhìn bảng: còn năm. Bình cũng nhìn bảng: còn năm.", "cap": "An nhìn bảng: còn 5. Bình cũng nhìn bảng: còn 5.", "gap": 0.5},
+ {"say": "An trừ một, ghi bốn. Bình cũng trừ một, ghi đè: bốn.", "cap": "An trừ 1, ghi 4. Bình cũng trừ 1, ghi đè: 4.", "gap": 0.6},
+ {"say": "Hai hộp đã giao đi, nhưng bảng chỉ giảm có một.", "cap": "Hai hộp đã giao đi, nhưng bảng chỉ giảm có 1.", "gap": 0.7},
+ {"say": "Lỗi này tên là rây con đi sần.", "cap": "Lỗi này tên là race condition.", "gap": 0.6},
+ {"say": "Trừ một trông như một bước, nhưng thật ra là ba bước: đọc, tính, rồi ghi.", "cap": "Trừ 1 trông như một bước, nhưng thật ra là ba bước: đọc, tính, rồi ghi.", "gap": 0.55},
+ {"say": "Hai người chen vào giữa ba bước đó, nên một lần ghi bị mất.", "cap": "Hai người chen vào giữa ba bước đó, nên một lần ghi bị mất.", "gap": 0.8},
+ {"say": "Cách sửa: khóa tấm bảng lại. Ai cầm chìa thì được đọc và ghi, người kia đứng chờ.", "cap": "Cách sửa: khóa tấm bảng lại. Ai cầm chìa thì được đọc và ghi, người kia đứng chờ.", "gap": 0.6},
+ {"say": "An ghi bốn, trả chìa. Bình đọc bốn, ghi ba. Đúng.", "cap": "An ghi 4, trả chìa. Bình đọc 4, ghi 3. Đúng.", "gap": 0.7},
+ {"say": "Trong Java, cái khóa đó là xinh crơ nai.", "cap": "Trong Java, cái khóa đó là synchronized."}
+]

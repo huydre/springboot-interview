@@ -7,8 +7,9 @@ export const sync: Lesson = {
   slug: "sync",
   crumb: "synchronized, volatile, Atomic",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
+  // race.mp4 is the stick-figure clip rendered in stick-video/race-condition, not part of the sync-video render: re-copy it after a publish.
   videoDir: "/videos/sync-volatile-atomic",
-  videoVersion: "6235f80f",
+  videoVersion: "724ba589",
   scenes: timeline as Scene[],
   title: "synchronized, volatile, Atomic & ConcurrentHashMap",
   subtitle:
