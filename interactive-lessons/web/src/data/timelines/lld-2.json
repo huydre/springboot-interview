@@ -15,24 +15,24 @@
     "id": "elevator",
     "chapter": "02 · Elevator",
     "start": 110.13,
-    "end": 185.78
+    "end": 185.17
   },
   {
     "id": "connect-four",
     "chapter": "03 · Connect Four",
-    "start": 185.78,
-    "end": 243.26
+    "start": 185.17,
+    "end": 242.65
   },
   {
     "id": "ghep-pattern",
     "chapter": "04 · Ghép pattern",
-    "start": 243.26,
-    "end": 296.39
+    "start": 242.65,
+    "end": 295.78
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 296.39,
-    "end": 329.07
+    "start": 295.78,
+    "end": 327.74
   }
 ]

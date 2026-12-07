@@ -15,7 +15,7 @@
     "gap": 0.6
   },
   {
-    "say": "An gửi thêm năm. Đã chạy: mười yêu cầu lọt qua trong một giây.",
+    "say": "An gửi thêm năm cái nữa. Đã chạy: cả mười yêu cầu đều lọt qua trong một giây.",
     "cap": "Đã chạy: 10 yêu cầu trong 1 giây đều được nhận.",
     "gap": 0.6
   },
@@ -50,7 +50,7 @@
     "gap": 0.6
   },
   {
-    "say": "Trong code, hàm ờ lao được đánh dấu xin crô nai, chạy trọn ba bước một lần.",
+    "say": "Trong chương trình, cả hàm kiểm tra được khoá chung, chạy trọn ba bước một lần.",
     "cap": "synchronized boolean allow(): reset, kiểm tra, tăng",
     "gap": 0.6
   }

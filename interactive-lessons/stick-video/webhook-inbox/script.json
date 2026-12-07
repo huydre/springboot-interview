@@ -50,7 +50,7 @@
     "gap": 0.6
   },
   {
-    "say": "Trả hai trăm trước khi lưu, server chết giữa chừng là mất sự kiện.",
+    "say": "Trả hai trăm trước khi lưu, máy chủ chết giữa chừng là mất sự kiện.",
     "cap": "Trả 2xx trước khi lưu: có thể mất sự kiện.",
     "gap": 0.6
   }

@@ -33,11 +33,11 @@ SHOTS.push({ start: 0, end: 14.15, tr: 'cut', draw(ctx, lt, t) {
 // 3. five more at second 60: all accepted (measured: 10 in one second)
 SHOTS.push({ start: 14.15, end: 18.3, tr: 'cut', draw(ctx, lt, t) {
   const v2 = A(3, 1);
-  gateScene(ctx, t, { pressing: t > v2 && t < v2 + 1.2, bFace: t > A(3, 6) ? { eyes: 'wide', mouth: 'o', look: [-.6, 0] } : undefined });
+  gateScene(ctx, t, { pressing: t > v2 && t < v2 + 1.2, bFace: t > A(3, 8) ? { eyes: 'wide', mouth: 'o', look: [-.6, 0] } : undefined });
   volley(ctx, t, v2, 5, false);
   tally(ctx, 1400, 230, 'phút 60 đến 120', sent(t, v2, 5), 5);
   codeChip(ctx, AX, 330, 'giây 60', 1, 36, '#2f63c9', '#fff');
-  codeChip(ctx, 700, 200, 'đã chạy: 10 yêu cầu trong 1 giây', k_(t, A(3, 4)), 38, '#c62f28', '#fff');
+  codeChip(ctx, 700, 200, 'đã chạy: 10 yêu cầu trong 1 giây', k_(t, A(3, 6)), 38, '#c62f28', '#fff');
 } });
 
 // 4. sliding log: remember each time, count the last 60 seconds (measured: 5 at 59 s, 0 at 60 s)

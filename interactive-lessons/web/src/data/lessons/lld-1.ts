@@ -7,8 +7,9 @@ export const lld1: Lesson = {
   slug: "lld-1",
   crumb: "LLD 1: Parking Lot, Rate Limiter",
   // token-bucket.mp4 is the stick-figure clip rendered in stick-video/token-bucket, not part of the HyperFrames render: re-copy it after a publish.
+  // rate-limiter.mp4 is the stick-figure clip rendered in stick-video/rate-limiter-window, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/lld-1",
-  videoVersion: "8566a1b1",
+  videoVersion: "c3e5889d",
   scenes: timeline as Scene[],
   title: "LLD 1: Khung trả lời, Parking Lot, Rate Limiter",
   subtitle:

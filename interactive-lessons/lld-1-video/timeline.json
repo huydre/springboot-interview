@@ -21,18 +21,18 @@
     "id": "rate-limiter",
     "chapter": "03 · Rate Limiter",
     "start": 133.2,
-    "end": 206.02
+    "end": 209.43
   },
   {
     "id": "token-bucket",
     "chapter": "04 · Token Bucket",
-    "start": 206.02,
-    "end": 262.14
+    "start": 209.43,
+    "end": 265.55
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 262.14,
-    "end": 293.17
+    "start": 265.55,
+    "end": 296.58
   }
 ]

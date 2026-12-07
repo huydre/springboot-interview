@@ -111,8 +111,8 @@ SHOTS.push({ start: 48.6, end: 53.0, tr: 'whip', draw(ctx, lt, t) {
   receiver(ctx, { face: t > crash ? { eyes: 'spiral', mouth: 'o' } : { look: [-.6, 0], mouth: 'smile' } }); drawDesk(ctx, DX, 'Bình: shop nhận', '#e0782a');
   courier(ctx, { face: { look: [.6, 0], mouth: 'smile' } });
   if (fly(ctx, t, A(10, 0), '200', [DX - 40, 640], [GX + 110, 620], .5)) evtEnv(ctx, GX + 110, 620, '200', .8, '#c9f0d3');
-  if (t < A(10, 11)) evtEnv(ctx, DX - 40, 740, 'evt_3', .8); else { ctx.globalAlpha = clamp(1 - (t - A(10, 11)) / .6); evtEnv(ctx, DX - 40, 740 - (t - A(10, 11)) * 80, 'evt_3', .8); ctx.globalAlpha = 1; }
+  if (t < A(10, 12)) evtEnv(ctx, DX - 40, 740, 'evt_3', .8); else { ctx.globalAlpha = clamp(1 - (t - A(10, 12)) / .6); evtEnv(ctx, DX - 40, 740 - (t - A(10, 12)) * 80, 'evt_3', .8); ctx.globalAlpha = 1; }
   if (t > crash && t < crash + .6) burst(ctx, DX, 450, 90 * (1 - fade(t, crash, .6)), 10, '#e0392f', 6);
   codeChip(ctx, DX, 200, 'chết trước khi lưu', k_(t, crash), 34, '#c62f28', '#fff');
-  codeChip(ctx, 760, 360, 'mất sự kiện', k_(t, A(10, 11)), 40, '#c62f28', '#fff');
+  codeChip(ctx, 760, 360, 'mất sự kiện', k_(t, A(10, 12)), 40, '#c62f28', '#fff');
 } });

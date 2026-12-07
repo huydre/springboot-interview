@@ -8,7 +8,7 @@ export const patternsCreational: Lesson = {
   crumb: "Creational Patterns",
   // builder.mp4 is the stick-figure clip rendered in stick-video/builder-export, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-creational",
-  videoVersion: "1f99e1bc",
+  videoVersion: "3d9d567f",
   scenes: timeline as Scene[],
   title: "Design Patterns 1: Creational, tạo object",
   subtitle:

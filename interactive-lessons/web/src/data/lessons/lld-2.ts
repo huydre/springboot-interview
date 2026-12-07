@@ -8,7 +8,7 @@ export const lld2: Lesson = {
   crumb: "LLD 2: Movie Ticket, Elevator, Connect Four",
   // movie-ticket.mp4 is the stick-figure clip rendered in stick-video/booking-seat-hold, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/lld-2",
-  videoVersion: "010d41e3",
+  videoVersion: "0099716d",
   scenes: timeline as Scene[],
   title: "LLD 2: Movie Ticket, Elevator, Connect Four",
   subtitle:

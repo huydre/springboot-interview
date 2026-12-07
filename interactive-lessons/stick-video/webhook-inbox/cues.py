@@ -8,4 +8,4 @@ def cues(A):
             ("pop", A(6, 1)), ("pop", A(6, 10)), ("scribble", A(7, 3)), ("pop", A(7, 10)), ("ding", A(7, 12)),
             ("whoosh", A(8, 1)), ("pop", A(8, 5)), ("clank", A(8, 8)), ("whoosh", A(8, 12)),
             ("pop", A(9, 3)), ("buzz", A(9, 10)), ("ding", A(9, 15)),
-            ("whoosh", A(10, 0)), ("bang", A(10, 6)), ("buzz", A(10, 11))]
+            ("whoosh", A(10, 0)), ("bang", A(10, 6)), ("buzz", A(10, 12))]
