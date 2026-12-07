@@ -1,0 +1,14 @@
+[
+ {"say": "Khách mở trang Tài khoản của tôi. Trang cần hai thứ: thông tin khách, và đơn hàng gần đây.", "cap": "Khách mở trang Tài khoản của tôi. Trang cần hai thứ: thông tin khách, và đơn hàng gần đây.", "gap": 0.6},
+ {"say": "An đi lấy thông tin khách, mất ba trăm mi li giây. Xong mới đi lấy đơn hàng, thêm năm trăm nữa.", "cap": "An đi lấy thông tin khách, mất 300 ms. Xong mới đi lấy đơn hàng, thêm 500 ms nữa.", "gap": 0.5},
+ {"say": "Khách chờ tổng cộng tám trăm hai mươi hai mi li giây.", "cap": "Khách chờ tổng cộng 822 ms.", "gap": 0.8},
+ {"say": "Hai việc này không cần nhau. Nên An gọi Bình: mỗi người đi một quầy, cùng một lúc.", "cap": "Hai việc này không cần nhau. Nên An gọi Bình: mỗi người đi một quầy, cùng một lúc.", "gap": 0.5},
+ {"say": "Giờ khách chỉ chờ người chậm nhất: năm trăm lẻ ba mi li giây.", "cap": "Giờ khách chỉ chờ người chậm nhất: 503 ms.", "gap": 0.8},
+ {"say": "Trong Java, mỗi chuyến đi là một com plít tơ bồ phiu chơ, tạo bằng sắp lai ây sinh.", "cap": "Trong Java, mỗi chuyến đi là một CompletableFuture, tạo bằng supplyAsync.", "gap": 0.6},
+ {"say": "Hai người về, then com bai ghép hai phần thành một trang.", "cap": "Hai người về, thenCombine ghép hai phần thành một trang.", "gap": 0.9},
+ {"say": "Nhưng hôm nay quầy đơn hàng bị treo. Bình đứng chờ mãi.", "cap": "Nhưng hôm nay quầy đơn hàng bị treo. Bình đứng chờ mãi.", "gap": 0.6},
+ {"say": "Nên Bình mang theo đồng hồ: quá một giây thì quay về tay không.", "cap": "Nên Bình mang theo đồng hồ: quá 1 giây thì quay về tay không.", "gap": 0.6},
+ {"say": "Trang vẫn mở sau khoảng một giây, ô đơn hàng ghi: chưa tải được.", "cap": "Trang vẫn mở sau khoảng 1 giây, ô đơn hàng ghi: chưa tải được.", "gap": 0.6},
+ {"say": "Trong code, đồng hồ đó là com plít on tai mao.", "cap": "Trong code, đồng hồ đó là completeOnTimeout.", "gap": 0.8},
+ {"say": "Còn thông tin khách là phần bắt buộc: thiếu nó thì báo lỗi, không có đường lui.", "cap": "Còn thông tin khách là phần bắt buộc: thiếu nó thì báo lỗi, không có đường lui."}
+]

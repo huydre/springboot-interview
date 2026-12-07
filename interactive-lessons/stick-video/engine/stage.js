@@ -73,3 +73,17 @@ function paperBG(ctx, col = '#f5efe2') {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = col; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(120,90,50,.06)'; for (let x = 60; x < W; x += 60) for (let y = 60; y < H; y += 60) { circle(ctx, x, y, 3); ctx.fill(); }
 }
+// position along keyframes [[t, x], ...]; moving/dir tell drawStick whether to walk and which way to face
+function route(t, keys) {
+  const x = kf(t, keys);
+  let moving = false, dir = 0;
+  for (let i = 0; i < keys.length - 1; i++) if (t > keys[i][0] && t < keys[i + 1][0] && keys[i][1] !== keys[i + 1][1]) { moving = true; dir = Math.sign(keys[i + 1][1] - keys[i][1]); }
+  return { x, moving, dir };
+}
+// draw something in a character's right hand, in screen pixels (flip keeps text readable on a mirrored character)
+const inHand = (fn, flip = 1, s = 430, side = 'R') => (ctx, k, hand) => { if (k !== side) return; ctx.save(); ctx.translate(hand[0], hand[1]); ctx.scale(flip / s, 1 / s); fn(ctx); ctx.restore(); };
+function codeChip(ctx, x, y, str, k = 1, size = 40, fill = '#221c22', col = '#ffd23a') {
+  if (k <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(str).width + size * 1.4, h = size * 1.9;
+  rrect(ctx, -w / 2, -h / 2, w, h, h / 2); fillStroke(ctx, fill, 0); ttext(ctx, str, 0, 2, size, col); ctx.restore();
+}
