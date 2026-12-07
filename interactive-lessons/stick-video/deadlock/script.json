@@ -1,0 +1,13 @@
+[
+ {"say": "An chuyển tiền từ tài khoản một sang tài khoản hai. Cùng lúc đó, Bình chuyển ngược lại, từ hai sang một.", "cap": "An chuyển tiền từ tài khoản 1 sang tài khoản 2. Cùng lúc đó, Bình chuyển ngược lại, từ 2 sang 1.", "gap": 0.5},
+ {"say": "Mỗi lần chuyển phải khóa cả hai tài khoản.", "cap": "Mỗi lần chuyển phải khóa cả hai tài khoản.", "gap": 0.6},
+ {"say": "An khóa tài khoản một. Bình khóa tài khoản hai.", "cap": "An khóa tài khoản 1. Bình khóa tài khoản 2.", "gap": 0.6},
+ {"say": "Giờ An cần tài khoản hai, nhưng Bình đang giữ. Bình cần tài khoản một, nhưng An đang giữ.", "cap": "Giờ An cần tài khoản 2, nhưng Bình đang giữ. Bình cần tài khoản 1, nhưng An đang giữ.", "gap": 0.6},
+ {"say": "Hai người chờ nhau mãi. Không ai chịu nhả khóa.", "cap": "Hai người chờ nhau mãi. Không ai chịu nhả khóa.", "gap": 0.7},
+ {"say": "Đây là đét lóc.", "cap": "Đây là deadlock.", "gap": 0.6},
+ {"say": "Không báo lỗi, không có ngoại lệ, xi pi u rất thấp. Service chỉ đứng im.", "cap": "Không báo lỗi, không có ngoại lệ, CPU rất thấp. Service chỉ đứng im.", "gap": 0.9},
+ {"say": "Cách sửa: luôn khóa tài khoản số nhỏ trước.", "cap": "Cách sửa: luôn khóa tài khoản số nhỏ trước.", "gap": 0.6},
+ {"say": "Giờ cả hai cùng xin khóa tài khoản một. Bình đến sau, nên đứng chờ.", "cap": "Giờ cả hai cùng xin khóa tài khoản 1. Bình đến sau, nên đứng chờ.", "gap": 0.6},
+ {"say": "An khóa một, rồi khóa hai, chuyển xong thì trả cả hai khóa. Bình làm tiếp.", "cap": "An khóa 1, rồi khóa 2, chuyển xong thì trả cả hai khóa. Bình làm tiếp.", "gap": 0.6},
+ {"say": "Không còn vòng chờ. Hai giao dịch đều xong, hết bốn trăm mười lăm mi li giây.", "cap": "Không còn vòng chờ. Hai giao dịch đều xong, hết 415 ms."}
+]

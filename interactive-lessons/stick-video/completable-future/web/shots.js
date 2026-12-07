@@ -9,11 +9,6 @@ const box = (flip = 1, side = 'R') => inHand(c => drawOrderBox(c, 0, -20, .8), f
 const carry = { L: [.5, -1.2], R: [.5, -1.2] }, rest = { L: [.3, -.1], R: [.3, -.1] };
 const hallCam = t => { const hh = handheld(t, 2.5); return { x: 960 + hh[0], y: 540 + hh[1], z: 1 }; };
 const screen = ctx => ctx.setTransform(1, 0, 0, 1, 0, 0);
-function walker(ctx, who, t, keys, o = {}) {
-  const r = route(t, keys); const flip = r.moving ? r.dir : (o.face || 1);
-  drawStick(ctx, C(who, { x: r.x, y: FLOOR, s: 430, flip, legs: r.moving ? walkLegs(t + (o.ph || 0)) : undefined, arms: r.moving && !o.carry ? walkArms(t + (o.ph || 0)) : o.arms || (o.carry ? carry : rest), prop: o.prop, face: o.face_ || { look: [.6, 0], mouth: 'smile' } }));
-  return r;
-}
 function customer(ctx, t, mood) {
   const f = mood === 'sad' ? { eyes: 'half', mouth: 'frown', look: [.7, -.2] } : mood === 'happy' ? { eyes: 'happy', mouth: 'grin', look: [.7, 0] } : { look: [.7, -.2], mouth: 'flat' };
   const tap = mood === 'sad' ? Math.max(0, Math.sin(t * 14)) * .5 : 0;

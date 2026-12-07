@@ -87,3 +87,9 @@ function codeChip(ctx, x, y, str, k = 1, size = 40, fill = '#221c22', col = '#ff
   ctx.font = `800 ${size}px ${FONT}`; const w = ctx.measureText(str).width + size * 1.4, h = size * 1.9;
   rrect(ctx, -w / 2, -h / 2, w, h, h / 2); fillStroke(ctx, fill, 0); ttext(ctx, str, 0, 2, size, col); ctx.restore();
 }
+// a staff member walking along keyframes: walks while moving, faces o.face (1 right, -1 left) when standing
+function walker(ctx, who, t, keys, o = {}) {
+  const r = route(t, keys); const flip = r.moving ? r.dir : (o.face || 1);
+  drawStick(ctx, C(who, { x: r.x, y: o.y || 935, s: o.s || 430, flip, legs: r.moving ? walkLegs(t + (o.ph || 0)) : undefined, arms: r.moving && !o.carry ? walkArms(t + (o.ph || 0)) : o.arms || (o.carry ? { L: [.5, -1.2], R: [.5, -1.2] } : { L: [.3, -.1], R: [.3, -.1] }), prop: o.prop, face: o.face_ || { look: [.6, 0], mouth: 'smile' } }));
+  return r;
+}
