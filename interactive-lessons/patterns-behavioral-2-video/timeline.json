@@ -15,48 +15,48 @@
     "id": "iterator",
     "chapter": "02 · Iterator",
     "start": 70.94,
-    "end": 117.54
+    "end": 121.78
   },
   {
     "id": "mediator",
     "chapter": "03 · Mediator",
-    "start": 117.54,
-    "end": 157.07
+    "start": 121.78,
+    "end": 161.31
   },
   {
     "id": "memento",
     "chapter": "04 · Memento",
-    "start": 157.07,
-    "end": 194.52
+    "start": 161.31,
+    "end": 198.76
   },
   {
     "id": "visitor",
     "chapter": "05 · Visitor",
-    "start": 194.52,
-    "end": 239.33
+    "start": 198.76,
+    "end": 243.57
   },
   {
     "id": "visitor-sealed",
     "chapter": "06 · Visitor với sealed",
-    "start": 239.33,
-    "end": 272.22
+    "start": 243.57,
+    "end": 276.46
   },
   {
     "id": "interpreter",
     "chapter": "07 · Interpreter",
-    "start": 272.22,
-    "end": 316.42
+    "start": 276.46,
+    "end": 320.66
   },
   {
     "id": "recap",
     "chapter": "08 · Bảng nhớ và chọn pattern",
-    "start": 316.42,
-    "end": 372.14
+    "start": 320.66,
+    "end": 376.38
   },
   {
     "id": "outro",
     "chapter": "Tổng kết",
-    "start": 372.14,
-    "end": 408.45
+    "start": 376.38,
+    "end": 412.69
   }
 ]

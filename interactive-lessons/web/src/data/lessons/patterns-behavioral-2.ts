@@ -8,7 +8,7 @@ export const patternsBehavioral2: Lesson = {
   crumb: "Behavioral Patterns 2",
   // chain.mp4 is the stick-figure clip rendered in stick-video/chain-order-validation, not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-behavioral-2",
-  videoVersion: "62d09b49",
+  videoVersion: "48b25028",
   scenes: timeline as Scene[],
   title: "Design Patterns 4: Behavioral, phân chia trách nhiệm (2)",
   subtitle:
