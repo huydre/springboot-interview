@@ -1,0 +1,57 @@
+[
+  {
+    "say": "Gateway của sàn cho mỗi người năm yêu cầu mỗi phút. Bình đếm theo từng phút cố định.",
+    "cap": "Fixed window: 5 yêu cầu mỗi 60 giây.",
+    "gap": 0.6
+  },
+  {
+    "say": "An gửi năm yêu cầu ở giây năm mươi chín. Bình đếm đủ năm, cho qua hết.",
+    "cap": "Giây 59: 5 yêu cầu, đếm 5/5.",
+    "gap": 0.6
+  },
+  {
+    "say": "Một giây sau là phút mới. Bình xoá bảng, đếm lại từ không.",
+    "cap": "Giây 60: cửa sổ mới, count = 0.",
+    "gap": 0.6
+  },
+  {
+    "say": "An gửi thêm năm. Đã chạy: mười yêu cầu lọt qua trong một giây.",
+    "cap": "Đã chạy: 10 yêu cầu trong 1 giây đều được nhận.",
+    "gap": 0.6
+  },
+  {
+    "say": "Cách khác: Bình ghi giờ của từng yêu cầu, chỉ đếm sáu mươi giây gần nhất.",
+    "cap": "Sliding log: nhớ mốc giờ, đếm 60 giây gần nhất.",
+    "gap": 0.6
+  },
+  {
+    "say": "Đã chạy: giây năm mươi chín nhận năm, giây sáu mươi nhận không. Đổi lại phải nhớ nhiều mốc giờ.",
+    "cap": "Đã chạy: 5 lúc 59s, 0 lúc 60s. Tốn bộ nhớ theo N.",
+    "gap": 0.6
+  },
+  {
+    "say": "Giờ có hai cổng cùng đếm một sổ. Sổ đang ghi bốn.",
+    "cap": "Hai thread cùng đọc count = 4.",
+    "gap": 0.6
+  },
+  {
+    "say": "Cả hai cùng đọc bốn, cùng ghi năm. Hai yêu cầu cùng lọt qua.",
+    "cap": "Cả hai ghi 5: hai yêu cầu cùng lọt.",
+    "gap": 0.6
+  },
+  {
+    "say": "Chỉ khoá phép cộng là chưa đủ. Xoá bảng, kiểm tra và cộng phải chung một khoá.",
+    "cap": "Lock phải che cả reset, kiểm tra và tăng.",
+    "gap": 0.6
+  },
+  {
+    "say": "Một biến a tô míc long riêng cho bộ đếm cũng không đủ, vì còn mốc bắt đầu cửa sổ.",
+    "cap": "AtomicLong riêng cho count không đủ.",
+    "gap": 0.6
+  },
+  {
+    "say": "Trong code, hàm ờ lao được đánh dấu xin crô nai, chạy trọn ba bước một lần.",
+    "cap": "synchronized boolean allow(): reset, kiểm tra, tăng",
+    "gap": 0.6
+  }
+]

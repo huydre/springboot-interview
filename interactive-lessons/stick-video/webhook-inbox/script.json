@@ -1,0 +1,57 @@
+[
+  {
+    "say": "Cổng thanh toán báo cho shop của Bình: đơn đã trả tiền. Lời báo này gọi là uếp húc.",
+    "cap": "Cổng thanh toán gửi webhook: đơn đã trả tiền.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình xử lý lâu quá. Bên gửi chờ không nổi, tưởng lỗi, nên gửi lại.",
+    "cap": "Xử lý lâu: bên gửi timeout rồi gửi lại.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bên gửi thử lại thưa dần, có chút ngẫu nhiên: chưa tới một giây, gần hai giây, rồi năm, mười ba, ba mươi giây.",
+    "cap": "Backoff có jitter: 863, 1683, 2617, 5108, 13324, 30453 ms",
+    "gap": 0.6
+  },
+  {
+    "say": "Vì gửi lại, cùng một sự kiện có thể tới nhiều lần.",
+    "cap": "Cùng một sự kiện tới nhiều lần.",
+    "gap": 0.6
+  },
+  {
+    "say": "Đã chạy: sự kiện số một tới ba lần, sự kiện số hai tới một lần. Bình chỉ áp dụng hai sự kiện.",
+    "cap": "Đã chạy: evt_1 ×3, evt_2 ×1 → chỉ áp dụng 2.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình nhận ra hàng trùng nhờ mã sự kiện, gọi là i ven ai đi.",
+    "cap": "Chống trùng theo event id.",
+    "gap": 0.6
+  },
+  {
+    "say": "Vậy khi nào được trả lời hai trăm? Hai trăm nghĩa là: tôi đã nhận, đừng gửi lại.",
+    "cap": "2xx = đã nhận, đừng gửi lại.",
+    "gap": 0.6
+  },
+  {
+    "say": "Giống lễ tân: ghi kiện hàng vào sổ bàn giao, rồi mới ký nhận.",
+    "cap": "Lễ tân ghi sổ bàn giao rồi mới ký nhận.",
+    "gap": 0.6
+  },
+  {
+    "say": "Bình lưu sự kiện vào bảng in bóc, com mít xong mới trả hai trăm.",
+    "cap": "Lưu vào webhook_inbox, commit, rồi trả 2xx.",
+    "gap": 0.6
+  },
+  {
+    "say": "Việc nặng để người khác làm sau, đọc từ sổ. Server có khởi động lại, sổ vẫn còn.",
+    "cap": "Worker đọc inbox xử lý sau; restart không mất.",
+    "gap": 0.6
+  },
+  {
+    "say": "Trả hai trăm trước khi lưu, server chết giữa chừng là mất sự kiện.",
+    "cap": "Trả 2xx trước khi lưu: có thể mất sự kiện.",
+    "gap": 0.6
+  }
+]
