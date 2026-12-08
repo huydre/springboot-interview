@@ -6,9 +6,10 @@ export const deadlock: Lesson = {
   slug: "deadlock",
   crumb: "Deadlock, ThreadLocal & Virtual Threads",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
+  // detect.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 21_detect_bank), not part of the HyperFrames render: re-copy it after a publish.
   // dl.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 15_deadlock_street), not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/deadlock-threadlocal-vt",
-  videoVersion: "3374dd01",
+  videoVersion: "078d235b",
   scenes: timeline as Scene[],
   title: "Deadlock, ThreadLocal & Virtual Threads",
   subtitle:
