@@ -10,8 +10,9 @@ export const patternsCreational: Lesson = {
   // factory-method.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 28_factory_notify), not part of the HyperFrames render: re-copy it after a publish.
   // abstract-factory.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 29_abstract_uniform), not part of the HyperFrames render: re-copy it after a publish.
   // builder.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 30_builder_slip), not part of the HyperFrames render: re-copy it after a publish.
+  // prototype.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 31_prototype_news), not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-creational",
-  videoVersion: "0afd1a8e",
+  videoVersion: "619493fc",
   scenes: timeline as Scene[],
   title: "Design Patterns 1: Creational, tạo object",
   subtitle:
