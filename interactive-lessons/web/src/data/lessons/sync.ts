@@ -7,18 +7,18 @@ export const sync: Lesson = {
   slug: "sync",
   crumb: "synchronized, volatile, Atomic",
   // Per-scene clips cut by `video-kit/pipeline.py <project> publish`, which also rewrites videoVersion.
+  // atomic.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 16_atomic_cinema), not part of the HyperFrames render: re-copy it after a publish.
   // hook.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 06_sync_hook), not part of the HyperFrames render: re-copy it after a publish.
   // locks.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 11_sync_locks), not part of the HyperFrames render: re-copy it after a publish.
   // outro.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 14_sync_outro), not part of the HyperFrames render: re-copy it after a publish.
   // traps.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 13_sync_traps), not part of the HyperFrames render: re-copy it after a publish.
   // chm.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 12_sync_chm), not part of the HyperFrames render: re-copy it after a publish.
-  // atomic.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 10_sync_atomic), not part of the HyperFrames render: re-copy it after a publish.
   // hb.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 09_sync_hb), not part of the HyperFrames render: re-copy it after a publish.
   // volatile.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 08_sync_volatile), not part of the HyperFrames render: re-copy it after a publish.
   // sync.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 07_sync_lock), not part of the HyperFrames render: re-copy it after a publish.
   // race.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 03_race_condition), not part of the sync-video render: re-copy it after a publish.
   videoDir: "/videos/sync-volatile-atomic",
-  videoVersion: "0df66e72",
+  videoVersion: "99bc3bc3",
   scenes: timeline as Scene[],
   title: "synchronized, volatile, Atomic & ConcurrentHashMap",
   subtitle:
