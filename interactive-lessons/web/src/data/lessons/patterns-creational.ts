@@ -8,8 +8,9 @@ export const patternsCreational: Lesson = {
   crumb: "Creational Patterns",
   // builder.mp4 is the stick-figure clip rendered in stick-video/builder-export, not part of the HyperFrames render: re-copy it after a publish.
   // singleton.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 27_singleton_hotel), not part of the HyperFrames render: re-copy it after a publish.
+  // factory-method.mp4 is the 3D-world clip rendered outside the repo (~/lesson-3d-kit, video 28_factory_notify), not part of the HyperFrames render: re-copy it after a publish.
   videoDir: "/videos/patterns-creational",
-  videoVersion: "329e9dad",
+  videoVersion: "acdc159e",
   scenes: timeline as Scene[],
   title: "Design Patterns 1: Creational, tạo object",
   subtitle:
