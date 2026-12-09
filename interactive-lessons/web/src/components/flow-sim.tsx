@@ -2,7 +2,8 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { RichText } from "./rich-text";
 import { BRAND_ICONS, type BrandIcon } from "./brand-icons";
 
-export type FlowIcon = "client" | "admin" | "service" | "cache" | "db" | "queue" | BrandIcon;
+/** Generic line icons plus brand marks. external = a third party (bank, payment gateway), auth = an identity server, worker = a background consumer, lock = a lock service. */
+export type FlowIcon = "client" | "admin" | "service" | "cache" | "db" | "queue" | "external" | "auth" | "worker" | "lock" | BrandIcon;
 
 /** A box on the diagram, placed on a 1000 x 540 canvas. */
 export type FlowNode = { id: string; label: string; sub?: string; icon: FlowIcon; x: number; y: number };
@@ -55,6 +56,14 @@ function Icon({ kind }: { kind: FlowIcon }) {
       return <path d="M4 -18 L-11 3 H0 L-4 18 L11 -3 H0 Z" />;
     case "db":
       return <g><ellipse cx={0} cy={-12} rx={14} ry={5} /><path d="M-14 -12 v24 a14 5 0 0 0 28 0 v-24 M-14 0 a14 5 0 0 0 28 0" /></g>;
+    case "external":
+      return <g><path d="M-17 -6 L0 -16 L17 -6 Z" /><path d="M-12 -4 v14 M-4 -4 v14 M4 -4 v14 M12 -4 v14 M-17 14 h34" /></g>;
+    case "auth":
+      return <g><path d="M0 -17 L14 -11 v9 c0 9 -6 15 -14 19 c-8 -4 -14 -10 -14 -19 v-9 Z" /><path d="M-5 1 l4 4 l7 -8" /></g>;
+    case "worker":
+      return <g><circle cx={0} cy={0} r={6} /><path d="M0 -16 v5 M0 11 v5 M-16 0 h5 M11 0 h5 M-11 -11 l3.5 3.5 M7.5 7.5 l3.5 3.5 M-11 11 l3.5 -3.5 M7.5 -7.5 l3.5 -3.5" /></g>;
+    case "lock":
+      return <g><rect x={-13} y={-3} width={26} height={19} rx={3} /><path d="M-8 -3 v-6 a8 8 0 0 1 16 0 v6 M0 5 v4" /></g>;
     case "queue":
       return <g><rect x={-17} y={-10} width={34} height={20} rx={3} /><path d="M-8 -10 v20 M1 -10 v20 M10 -10 v20" /></g>;
   }
@@ -78,7 +87,7 @@ export function FlowSim({ flow }: { flow: Flow }) {
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
   }, []);
-  const [W, H] = tall ? [WIDE[1], WIDE[0]] : WIDE;
+  const [W0, H0] = tall ? [WIDE[1], WIDE[0]] : WIDE;
   const sc = flow.scenarios.find((s) => s.id === sid)!;
   const total = sc.steps.length;
   const next = sc.steps[shown];
@@ -94,6 +103,9 @@ export function FlowSim({ flow }: { flow: Flow }) {
     return tall ? { ...n, x: y, y: x - 40 } : { ...n, x, y };
   };
   const nodes = sc.nodes.map(node);
+  // Grow the canvas when a node (with its two label lines) would fall outside it.
+  const W = Math.max(W0, ...nodes.map((n) => n.x + 90));
+  const H = Math.max(H0, ...nodes.map((n) => n.y + BOX / 2 + 66));
 
   const forward = () => { if (!waiting && !done) setShown((n) => n + 1); };
   const back = () => { setPlaying(false); setShown((n) => Math.max(0, n - 1)); };

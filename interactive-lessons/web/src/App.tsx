@@ -25,7 +25,7 @@ import { SqlLab } from "./components/sql-lab";
 import { VideoClip } from "./components/video-clip";
 import { BankWidget } from "./widgets/bank-widget";
 import { FlowSim } from "./components/flow-sim";
-import { CACHE_ASIDE_FLOW } from "./data/flows/cache-aside-flow";
+import { FLOWS } from "./data/flows/registry";
 import { InheritWidget } from "./widgets/inherit-widget";
 import { InheritBasicsWidget } from "./widgets/inherit-basics-widget";
 import { PolyBasicsWidget } from "./widgets/poly-basics-widget";
@@ -324,7 +324,6 @@ const WIDGETS: Record<Exclude<WidgetName, `sql-${string}`>, () => ReactNode> = {
   "bcrypt-cost": () => <BcryptCostWidget />,
   "cors-preflight": () => <CorsPreflightWidget />,
   "cache-aside": () => <CacheAsideWidget />,
-  "flow-cache-aside": () => <FlowSim flow={CACHE_ASIDE_FLOW} />,
   "cache-write-race": () => <CacheWriteRaceWidget />,
   "cache-stampede": () => <CacheStampedeWidget />,
   "kafka-ordering": () => <KafkaOrderingWidget />,
@@ -437,7 +436,11 @@ const sqlModules = import.meta.glob<Record<string, () => ReactNode>>("./widgets/
 const SQL_WIDGETS: Record<string, () => ReactNode> = Object.fromEntries(
   Object.entries(sqlModules).map(([path, mod]) => [path.replace("./widgets/", "").replace("-widget.tsx", ""), Object.values(mod)[0]]),
 );
-const renderWidget = (name: WidgetName): ReactNode => (name.startsWith("sql-") ? SQL_WIDGETS[name]?.() ?? null : WIDGETS[name as keyof typeof WIDGETS]());
+const renderWidget = (name: WidgetName): ReactNode => {
+  if (name.startsWith("sql-")) return SQL_WIDGETS[name]?.() ?? null;
+  if (name.startsWith("flow-")) return FLOWS[name] ? <FlowSim flow={FLOWS[name]} /> : null;
+  return WIDGETS[name as keyof typeof WIDGETS]();
+};
 
 /** Highlights the section currently in view (scroll spy for the right-hand table of contents). */
 function useActiveSection(ids: string[]) {

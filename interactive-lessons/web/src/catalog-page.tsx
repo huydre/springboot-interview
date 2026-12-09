@@ -102,6 +102,7 @@ export function PracticeTile() {
       <div className="pt-links">
         <a href="?luyen=mock">Mock interview</a>
         <a href="?luyen=sd">System design</a>
+        <a href="?luyen=mo-phong">Mô phỏng luồng</a>
         <a href="?luyen=cau-hoi">Câu hỏi hay gặp</a>
       </div>
     </article>

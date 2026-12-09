@@ -468,6 +468,7 @@ pre.code { font-variant-ligatures: none; }
 .fs-node.on .fs-box { stroke: var(--blue); stroke-width: 4; }
 .fs-icon { fill: none; stroke: var(--muted); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transform: scale(1.25); }
 .fs-node.on .fs-icon { stroke: var(--ink); }
+.fs-icon { color: var(--ink); }
 .fs-icon-cache { stroke: var(--red); }
 .fs-icon-db { stroke: var(--blue); }
 .fs-icon-service { stroke: var(--green); }

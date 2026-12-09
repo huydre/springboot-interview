@@ -12,7 +12,6 @@ export type QuizQuestion = {
 
 /** Interactive widgets, rendered by name in App (see WIDGETS). */
 export type WidgetName =
-  | "flow-cache-aside"
   | "scan-race" | "btree-search" | "fanout" | "nested-loop" | "pho-map" | "merge-pointers"
   | "bank" | "inherit" | "dispatch" | "gateway" | "classify" | "memory"
   | "point-equals" | "integer-cache" | "hashset" | "string-compare" | "string-builder"
@@ -69,7 +68,9 @@ export type WidgetName =
   | "predicate-roles" | "order-match" | "join-algorithm-race" | "keyset-bookmark"
   | "kafka-sim" | "stampede-sim" | "lb-sim"
   /** SQL-course widgets are found by file name: widgets/sql-<name>-widget.tsx provides widget "sql-<name>". */
-  | `sql-${string}`;
+  | `sql-${string}`
+  /** Flow simulators are found by file name: data/flows/<name>-flow.ts provides widget "flow-<name>". */
+  | `flow-${string}`;
 
 /** One task in a SQL lab: the learner edits `starter`, runs it on the T24 bank dataset, and the result is compared with `solution`. */
 export type SqlExercise = {

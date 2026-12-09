@@ -113,3 +113,11 @@
 .ap-speak-rubric { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ap-speak-rubric label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); cursor: pointer; }
 .ap-speak-rubric label.hit { border-color: var(--green); }
+
+/* Flow gallery (?luyen=mo-phong) */
+.fg section { margin-top: 22px; }
+.fg h3 { margin: 0 0 10px; }
+.fg-card { text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font: inherit; color: inherit; }
+.fg-card b { font-size: 16px; }
+.fg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 8px; }
+.fg-head h2 { margin: 0; font-size: 20px; flex: 1 1 280px; }

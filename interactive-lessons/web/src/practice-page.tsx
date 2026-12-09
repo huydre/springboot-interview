@@ -10,12 +10,14 @@ import { ReviewSession } from "./practice/review-session";
 import { MockInterview } from "./practice/mock-interview";
 import { SdGuided } from "./practice/sd-guided";
 import { QuestionBank } from "./practice/question-bank";
+import { FlowGallery } from "./practice/flow-gallery";
 
 /** Practice modes, opened with `?luyen=<mode>`. */
 const MODES = {
   "on-tap": { title: "Ôn tập mỗi ngày", blurb: `${DAILY_SIZE} câu mỗi ngày theo lịch giãn cách: câu từng sai hỏi lại trước, câu đúng được giãn ra 1, 2, 4, 7, 15, 30 ngày.`, view: ReviewSession },
   "mock": { title: "Mock interview bấm giờ", blurb: "Chọn một chặng, trả lời 5 câu ngẫu nhiên có giới hạn thời gian, nhận báo cáo chỗ yếu kèm link học lại.", view: MockInterview },
   "sd": { title: "System design từng bước", blurb: "5 đề kinh điển: URL shortener, chat, news feed, payment, ticket booking. Đi qua yêu cầu, entity, API, kiến trúc, deep dive; tự chấm theo rubric.", view: SdGuided },
+  "mo-phong": { title: "Mô phỏng luồng", blurb: "Bấm từng bước để thấy request đi qua cache, queue, DB, cổng thanh toán. Mỗi luồng có nhánh lỗi mà interviewer hay hỏi vặn.", view: FlowGallery },
   "cau-hoi": { title: "Câu hỏi hay gặp", blurb: "Mọi câu hỏi mở của tất cả các bài (kể cả SQL và Lab), gom theo khoá, lọc được theo từ khoá.", view: QuestionBank },
 } as const;
 type Mode = keyof typeof MODES;
@@ -62,7 +64,7 @@ export default function PracticePage() {
           {m && <> <span aria-hidden="true">›</span> <b>{m.title}</b></>}
         </nav>
         <h1>{title}</h1>
-        <p className="lead">{m ? m.blurb : "Học xong phải nói ra được. Bốn cách luyện, tất cả tính vào chuỗi ngày học."}</p>
+        <p className="lead">{m ? m.blurb : "Học xong phải nói ra được. Năm cách luyện, tất cả tính vào chuỗi ngày học."}</p>
       </section>
       <main className="pr-main">{View ? <View /> : <Hub />}</main>
     </div>
