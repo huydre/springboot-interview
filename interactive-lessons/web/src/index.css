@@ -575,3 +575,28 @@ pre.code { font-variant-ligatures: none; }
 @media (min-width: 901px) and (max-width: 1280px) {
   .shell.side-hidden.with-toc { grid-template-columns: 0 minmax(0, 1fr); }
 }
+
+/* Flow simulator: watch / rebuild switch and the "Tự xếp lại" card exercise. */
+.flow-mode { display: inline-flex; gap: 2px; margin-bottom: 10px; border-bottom: 1px solid var(--line); width: 100%; }
+.flow-mode button { border: 0; background: none; padding: 8px 14px; font: 700 14px var(--font); color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.flow-mode button.on { color: var(--ink); border-bottom-color: var(--blue); }
+.flow-order { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.fo-hint { margin: 0; font-size: 14px; color: var(--muted); }
+.fo-placed, .fo-answer { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fo-slot { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 1.5px dashed var(--line); border-radius: 12px; }
+.fo-bank { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 14px; background: var(--panel-2); }
+.fo-card { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); border-bottom-width: 3px; background: var(--panel); color: var(--ink); font: 14px var(--font); transition: transform 0.12s, border-color 0.15s; }
+.fo-bank .fo-card { width: auto; max-width: 100%; }
+.fo-card:not(:disabled):hover { border-color: var(--blue); transform: translateY(-1px); }
+.fo-card:not(:disabled):active { transform: translateY(1px); border-bottom-width: 1.5px; }
+.fo-card:disabled { cursor: default; opacity: 1; }
+.fo-card b { display: block; font-weight: 600; }
+.fo-card small { display: block; color: var(--muted); font-size: 12.5px; }
+.fo-card.ok { border-color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--panel)); }
+.fo-card.bad { border-color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--panel)); }
+.flow-order .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--panel-2); color: var(--muted); font: 700 12px var(--mono); }
+.fo-score { font-weight: 700; }
+.fo-score.ok { color: var(--green); } .fo-score.bad { color: var(--red); }
+.fo-answer { counter-reset: fo; }
+.fo-answer li { counter-increment: fo; padding: 8px 12px 8px 40px; position: relative; border-radius: 10px; background: var(--panel-2); }
+.fo-answer li::before { content: counter(fo); position: absolute; left: 12px; top: 9px; font: 700 13px var(--mono); color: var(--blue); }

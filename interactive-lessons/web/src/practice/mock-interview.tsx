@@ -6,7 +6,7 @@ import { ItemView } from "./item-view";
 
 const SIZE = 5;
 /** Seconds allowed per question: a multiple-choice question is quicker than one answered in words. */
-const LIMIT = { quiz: 60, card: 120 } as const;
+const LIMIT = { quiz: 60, card: 120, flow: 120 } as const;
 const HISTORY_KEY = "interviewlab.mock.history";
 const RUN_KEY = "interviewlab.mock.run";
 

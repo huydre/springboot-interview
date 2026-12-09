@@ -1,4 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
+import { noteLessonMiss } from "../lib/srs-due";
+import { FlowOrder } from "./flow-order";
 import { RichText } from "./rich-text";
 import { BRAND_ICONS, type BrandIcon } from "./brand-icons";
 
@@ -74,8 +76,10 @@ function Icon({ kind }: { kind: FlowIcon }) {
  * edge of the current step, a step list, autoplay and a request log.
  * Steps with a guess stay hidden until the learner picks an answer.
  */
-export function FlowSim({ flow }: { flow: Flow }) {
+export function FlowSim({ flow, name }: { flow: Flow; name?: string }) {
   const [sid, setSid] = useState(flow.scenarios[0].id);
+  // "watch" steps through the diagram; "order" asks the learner to rebuild the step order from shuffled cards.
+  const [mode, setMode] = useState<"watch" | "order">("watch");
   const [shown, setShown] = useState(0);
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [playing, setPlaying] = useState(false);
@@ -152,9 +156,16 @@ export function FlowSim({ flow }: { flow: Flow }) {
 
   return (
     <div className="widget flow-sim" tabIndex={0} onKeyDown={onKey}>
+      <div className="flow-mode" role="tablist" aria-label="Cách học luồng này">
+        <button role="tab" aria-selected={mode === "watch"} className={mode === "watch" ? "on" : ""} onClick={() => setMode("watch")}>Xem từng bước</button>
+        <button role="tab" aria-selected={mode === "order"} className={mode === "order" ? "on" : ""} onClick={() => { reset(); setMode("order"); }}>Tự xếp lại</button>
+      </div>
       <div className="seg small">
         {flow.scenarios.map((s) => <button key={s.id} className={s.id === sid ? "on" : ""} onClick={() => reset(s.id)}>{s.name}</button>)}
       </div>
+      {mode === "order" ? (
+        <FlowOrder key={sid} flow={flow} scenarioId={sid} onResult={(ok) => { if (!ok && name) noteLessonMiss(flowReviewId(name, sid)); }} />
+      ) : (<>
       <p className="muted flow-intro"><RichText text={sc.intro} /></p>
 
       <div className="flow-grid">
@@ -283,6 +294,10 @@ export function FlowSim({ flow }: { flow: Flow }) {
           </div>
         ))}
       </div>
+      </>)}
     </div>
   );
 }
+
+/** Spaced-review id of "rebuild the order of this scenario"; the lesson index lists the same ids. */
+export const flowReviewId = (name: string, scenarioId: string) => `flow:${name}:${scenarioId}`;

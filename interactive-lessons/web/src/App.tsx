@@ -433,7 +433,7 @@ const SQL_WIDGETS: Record<string, () => ReactNode> = Object.fromEntries(
 );
 const renderWidget = (name: WidgetName): ReactNode => {
   if (name.startsWith("sql-")) return SQL_WIDGETS[name]?.() ?? null;
-  if (name.startsWith("flow-")) return FLOWS[name] ? <FlowSim flow={FLOWS[name]} /> : null;
+  if (name.startsWith("flow-")) return FLOWS[name] ? <FlowSim flow={FLOWS[name]} name={name.slice(5)} /> : null;
   return WIDGETS[name as keyof typeof WIDGETS]();
 };
 

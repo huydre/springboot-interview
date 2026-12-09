@@ -1,7 +1,9 @@
+import { flowReviewId } from "../components/flow-sim";
 import { courses } from "../data/course";
+import { FLOWS } from "../data/flows/registry";
 import { lessons } from "../data/lesson-content";
 import { programById } from "../data/programs";
-import type { QuizQuestion } from "../data/types";
+import type { Lesson, QuizQuestion } from "../data/types";
 import { weeklyCards } from "../data/weekly-quiz-cards";
 import { progressUnits } from "../progress";
 
@@ -16,7 +18,10 @@ export type PoolItem = {
   group?: string;
   /** Link back to the source: the lesson, or the section anchor for quizzes. */
   href: string;
-  kind: "quiz" | "card";
+  kind: "quiz" | "card" | "flow";
+  /** For "flow": the flow name (widget flow-<name>) and the scenario whose steps are rebuilt. */
+  flow?: string;
+  scenario?: string;
   quiz?: QuizQuestion;
   q?: string;
   a?: string;
@@ -27,6 +32,19 @@ export const stageCourses = () => {
   const ids = programById("java-interview")?.roadmap?.stages.map((s) => s.id) ?? [];
   return ids.map((id) => courses.find((c) => c.id === id)!).filter(Boolean);
 };
+
+/** "Tự xếp lại" items: one per scenario of each flow simulator placed in the lesson. */
+function flowItems(l: Lesson, courseId: string, title: string): PoolItem[] {
+  return l.sections.flatMap((s) => [s, ...(s.parts ?? [])])
+    .filter((u) => u.widget?.startsWith("flow-") && FLOWS[u.widget])
+    .flatMap((u) => {
+      const name = u.widget!.slice(5);
+      return FLOWS[u.widget!].scenarios.map((sc) => ({
+        id: flowReviewId(name, sc.id), slug: l.slug, courseId, where: `${title} · Xếp lại luồng: ${sc.name}`,
+        href: `?luyen=mo-phong&luong=${name}`, kind: "flow" as const, flow: name, scenario: sc.id,
+      }));
+    });
+}
 
 let cache: PoolItem[] | null = null;
 
@@ -42,6 +60,7 @@ export function practicePool(): PoolItem[] {
         if (u.quiz) out.push({ id: `${slug}:${u.id}`, slug, courseId: c.id, where: `${title} · ${u.title}`, href: `?bai=${slug}#${u.id}`, kind: "quiz", quiz: u.quiz });
       }
       (l.cards ?? []).forEach((card, i) => out.push({ id: `${slug}#c${i}`, slug, courseId: c.id, where: title, href: `?bai=${slug}`, kind: "card", q: card.q, a: card.a }));
+      out.push(...flowItems(l, c.id, title));
     }
   }
   cache = out;
@@ -70,6 +89,7 @@ export function reviewPool(): PoolItem[] {
         const id = `${slug}#c${i}`;
         out.push(stage.get(id) ?? { id, slug, courseId: c.id, where: title, href: `?bai=${slug}`, kind: "card", q: card.q, a: card.a });
       });
+      for (const f of flowItems(l, c.id, title)) out.push(stage.get(f.id) ?? f);
     }
   }
   reviewCache = out;

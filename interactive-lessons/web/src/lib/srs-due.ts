@@ -25,6 +25,7 @@ function reviewIds(): Set<string> {
   for (const [slug, m] of Object.entries(lessonIndex)) {
     m.units.forEach((u) => known!.add(`${slug}:${u}`));
     for (let i = 0; i < m.cards; i++) known.add(`${slug}#c${i}`);
+    m.flows.forEach((id) => known!.add(id));
   }
   return known;
 }

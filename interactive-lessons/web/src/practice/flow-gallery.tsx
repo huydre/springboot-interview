@@ -58,7 +58,7 @@ export function FlowGallery() {
           <h2>{cur.title}</h2>
           <a href={cur.href}>Đọc lý thuyết trong bài {cur.lessonTitle} →</a>
         </div>
-        <div className="widget-wrap"><FlowSim key={cur.widget} flow={FLOWS[cur.widget]} /></div>
+        <div className="widget-wrap"><FlowSim key={cur.widget} flow={FLOWS[cur.widget]} name={pick} /></div>
       </div>
     );
   }

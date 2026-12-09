@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
+import { FlowOrder } from "../components/flow-order";
 import { Quiz } from "../components/quiz";
+import { FLOWS } from "../data/flows/registry";
 import { RichText } from "../components/rich-text";
 import type { PoolItem } from "../lib/practice-pool";
 
@@ -18,7 +20,12 @@ export function ItemView({ item, onDone, locked = false }: { item: PoolItem; onD
   return (
     <div className="pr-item">
       <p className="pr-where"><a href={item.href} target="_blank" rel="noopener noreferrer">{item.where} ↗</a></p>
-      {item.kind === "quiz" ? (
+      {item.kind === "flow" ? (
+        <div className="quiz pr-card">
+          <h3>Xếp lại luồng</h3>
+          <FlowOrder flow={FLOWS[`flow-${item.flow}`]} scenarioId={item.scenario!} onResult={done} locked={locked && !graded} />
+        </div>
+      ) : item.kind === "quiz" ? (
         <Quiz quiz={item.quiz!} onAnswered={done} title="Trắc nghiệm" locked={locked && !graded} noRetry />
       ) : (
         <div className="quiz pr-card">
