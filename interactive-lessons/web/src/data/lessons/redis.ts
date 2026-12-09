@@ -100,6 +100,16 @@ public Product getProduct(long id) {
       },
       parts: [
         {
+          id: "cache-aside-flow",
+          title: "Mô phỏng: một request đi qua cache-aside",
+          intro: [
+            "Phỏng vấn hay yêu cầu vẽ lại luồng này lên bảng. Bấm từng bước để xem request đi qua những thành phần nào. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: đọc lần đầu (miss), đọc lần hai (hit), đổi giá, xoá cache trước commit, và Redis sập.",
+          ],
+          widget: "flow-cache-aside",
+          widgetTitle: "Luồng cache-aside từng bước",
+        },
+        {
           id: "cacheable-condition-unless",
           title: "@Cacheable: key, condition, unless và TTL riêng từng cache",
           intro: [

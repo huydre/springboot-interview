@@ -24,6 +24,8 @@ import { RichText } from "./components/rich-text";
 import { SqlLab } from "./components/sql-lab";
 import { VideoClip } from "./components/video-clip";
 import { BankWidget } from "./widgets/bank-widget";
+import { FlowSim } from "./components/flow-sim";
+import { CACHE_ASIDE_FLOW } from "./data/flows/cache-aside-flow";
 import { InheritWidget } from "./widgets/inherit-widget";
 import { InheritBasicsWidget } from "./widgets/inherit-basics-widget";
 import { PolyBasicsWidget } from "./widgets/poly-basics-widget";
@@ -322,6 +324,7 @@ const WIDGETS: Record<Exclude<WidgetName, `sql-${string}`>, () => ReactNode> = {
   "bcrypt-cost": () => <BcryptCostWidget />,
   "cors-preflight": () => <CorsPreflightWidget />,
   "cache-aside": () => <CacheAsideWidget />,
+  "flow-cache-aside": () => <FlowSim flow={CACHE_ASIDE_FLOW} />,
   "cache-write-race": () => <CacheWriteRaceWidget />,
   "cache-stampede": () => <CacheStampedeWidget />,
   "kafka-ordering": () => <KafkaOrderingWidget />,

@@ -12,6 +12,7 @@ export type QuizQuestion = {
 
 /** Interactive widgets, rendered by name in App (see WIDGETS). */
 export type WidgetName =
+  | "flow-cache-aside"
   | "scan-race" | "btree-search" | "fanout" | "nested-loop" | "pho-map" | "merge-pointers"
   | "bank" | "inherit" | "dispatch" | "gateway" | "classify" | "memory"
   | "point-equals" | "integer-cache" | "hashset" | "string-compare" | "string-builder"
