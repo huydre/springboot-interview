@@ -1,4 +1,5 @@
-import { courses, lessons, type Course } from "./course";
+import { courses, type Course } from "./course";
+import { lessonIndex } from "./lesson-index";
 
 /** One knowledge stage of a program's roadmap; `id` is a course id from course.ts, `labs` are lesson slugs shown as shortcuts. */
 export type Stage = { id: string; blurb: string; labs: string[] };
@@ -154,5 +155,5 @@ export function programOfCourse(courseId: string): Program {
 export function nextLesson(slug: string): { slug: string; title: string } | undefined {
   const flat = programCourses(programOfCourse(courses.find((c) => c.lessons.some((l) => l.slug === slug))?.id ?? "")).flatMap((c) => c.lessons);
   const i = flat.findIndex((l) => l.slug === slug);
-  return i < 0 ? undefined : flat.slice(i + 1).find((l) => lessons[l.slug]);
+  return i < 0 ? undefined : flat.slice(i + 1).find((l) => lessonIndex[l.slug]);
 }

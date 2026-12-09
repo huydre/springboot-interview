@@ -1,7 +1,8 @@
 import { AppShell } from "./components/app-shell";
 import { useEffect } from "react";
 import "./styles/practice.css";
-import { courses, lessons, type Course } from "./data/course";
+import { courses, type Course } from "./data/course";
+import { lessonIndex } from "./data/lesson-index";
 import { programById, programCourses, programs, type Paths, type Program } from "./data/programs";
 import { LAST_KEY, checkpointHref, lessonProgress, type LessonProgress } from "./progress";
 import { NumberTicker } from "./components/ui/number-ticker";
@@ -103,7 +104,7 @@ function Roadmap({ program }: { program: Program }) {
   const all = mine.flatMap((c) => c.lessons.map((l) => lessonProgress(l.slug)));
   const ready = all.filter((p) => p.ready);
   const last = localStorage.getItem(LAST_KEY);
-  const hasLast = !!last && !!lessons[last] && mySlugs.has(last);
+  const hasLast = !!last && !!lessonIndex[last] && mySlugs.has(last);
   const resume = hasLast ? (last as string) : nextOf(courseById(rm.stages[0].id).lessons.map((l) => lessonProgress(l.slug)));
   const resumeHref = hasLast ? checkpointHref(resume) : `?bai=${resume}`;
   const paths = rm.paths;

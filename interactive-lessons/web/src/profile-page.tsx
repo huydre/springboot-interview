@@ -6,7 +6,7 @@ import { OverallTile, PracticeTile } from "./catalog-page";
 import { programById, programCourses } from "./data/programs";
 import { lessonProgress } from "./progress";
 import { localIso, studyDays } from "./lib/streak";
-import { srsState } from "./lib/review-deck";
+import { srsState } from "./lib/srs-due";
 
 const WEEKS = 16;
 const DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];

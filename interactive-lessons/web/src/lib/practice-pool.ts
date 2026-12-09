@@ -1,4 +1,5 @@
-import { courses, lessons } from "../data/course";
+import { courses } from "../data/course";
+import { lessons } from "../data/lesson-content";
 import { programById } from "../data/programs";
 import type { QuizQuestion } from "../data/types";
 import { weeklyCards } from "../data/weekly-quiz-cards";

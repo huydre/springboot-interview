@@ -1,27 +1,20 @@
 import { lessonProgress } from "../progress";
 import { practicePool, reviewPool, seeded, shuffle, type PoolItem } from "./practice-pool";
 import { localIso } from "./streak";
+import { DAILY_SIZE, DECK_KEY, SRS_KEY, dueCount, noteLessonMiss, readJson, srsState, type Deck, type Srs } from "./srs-due";
+
+export { DAILY_SIZE, dueCount, noteLessonMiss, srsState, type Deck };
 
 /**
  * Spaced repetition with Leitner boxes. A right answer moves an item up one box and pushes its next review further out;
  * a wrong answer sends it back to box 0, due tomorrow, and counts as a miss so it is picked first.
  */
-const SRS_KEY = "interviewlab.srs";
-const DECK_KEY = "interviewlab.review.deck";
-export const DAILY_SIZE = 10;
 /** Days until the next review, by box after a right answer. */
 const INTERVALS = [1, 2, 4, 7, 15, 30];
 
-type Card = { box: number; due: string; misses: number };
-type Srs = Record<string, Card>;
-export type Deck = { date: string; ids: string[]; results: Record<string, boolean> };
-
-const read = <T,>(key: string, fallback: T): T => {
-  try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; }
-};
+const read = readJson;
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return localIso(d); };
 
-export const srsState = () => read<Srs>(SRS_KEY, {});
 
 /** Record one review: right moves the item up a box, wrong resets it and makes it due tomorrow. */
 export function recordReview(id: string, ok: boolean) {
@@ -31,14 +24,6 @@ export function recordReview(id: string, ok: boolean) {
   srs[id] = ok
     ? { box: Math.min(c.box + 1, INTERVALS.length - 1), due: addDays(today, INTERVALS[Math.min(c.box, INTERVALS.length - 1)]), misses: c.misses }
     : { box: 0, due: addDays(today, 1), misses: c.misses + 1 };
-  localStorage.setItem(SRS_KEY, JSON.stringify(srs));
-}
-
-/** A quiz answered wrong inside a lesson joins the review queue (due today) unless it is already scheduled. */
-export function noteLessonMiss(id: string) {
-  const srs = srsState();
-  const today = localIso(new Date());
-  srs[id] = { box: 0, due: today, misses: (srs[id]?.misses ?? 0) + 1 };
   localStorage.setItem(SRS_KEY, JSON.stringify(srs));
 }
 
@@ -100,9 +85,4 @@ export function extendDeck(deck: Deck, n = DAILY_SIZE): Deck {
   const next = { ...deck, ids: [...deck.ids, ...more] };
   saveDeck(next);
   return next;
-}
-
-/** How many items are due today or earlier (and can actually be shown), for the badge on the roadmap. */
-export function dueCount(): number {
-  return dueItems(srsState(), localIso(new Date())).length;
 }

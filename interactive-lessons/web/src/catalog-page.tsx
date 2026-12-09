@@ -1,11 +1,11 @@
 import { AppShell } from "./components/app-shell";
-import { lessons } from "./data/course";
+import { lessonIndex } from "./data/lesson-index";
 import { programCourses, programOfCourse, programs, type Program } from "./data/programs";
 import { LAST_KEY, checkpointHref, lessonProgress } from "./progress";
 import { courseOf } from "./data/course";
 import { ProgressRing } from "./components/ui/progress-ring";
 import { NumberTicker } from "./components/ui/number-ticker";
-import { dueCount, todayDeck } from "./lib/review-deck";
+import { dueCount, todayLeft } from "./lib/srs-due";
 
 /** Lesson progress summed over every lesson of a program. */
 function stats(p: Program) {
@@ -86,8 +86,7 @@ function ProgramCard({ p, className = "" }: { p: Program; className?: string }) 
 
 /** Today's practice: how many review items are left, with a shortcut to each practice mode. */
 export function PracticeTile() {
-  const deck = todayDeck();
-  const left = deck.ids.length - Object.keys(deck.results).length;
+  const left = todayLeft();
   const due = dueCount();
   return (
     <article className="rm-card tile b-practice">
@@ -133,7 +132,7 @@ document.title = "Chọn khoá học · InterviewLab";
 
 export default function CatalogPage() {
   const last = localStorage.getItem(LAST_KEY);
-  const lastLesson = last ? lessons[last] : undefined;
+  const lastLesson = last && lessonIndex[last] ? { slug: last, ...lessonIndex[last] } : undefined;
   const lastProgram = lastLesson ? programOfCourse(courseOf(lastLesson.slug).id) : undefined;
   return (
     <AppShell crumbs={<><b>Trang chủ</b></>}>

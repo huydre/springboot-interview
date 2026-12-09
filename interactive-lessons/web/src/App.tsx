@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { courseHome, courseOf, currentLesson, lessons } from "./data/course";
+import { courseHome, courseOf } from "./data/course";
+import { lessonIndex } from "./data/lesson-index";
+import { lesson } from "./data/current-lesson";
 import { Flashcards } from "./components/flashcards";
 import { nextLesson, programOfCourse } from "./data/programs";
 import { LAST_KEY, allUnits, lessonProgress, progressUnits, quizKey } from "./progress";
@@ -9,7 +11,7 @@ import { Quiz } from "./components/quiz";
 import { Comments } from "./components/comments";
 import { SectionNote } from "./components/section-note";
 import { pushSection, pushLastLesson, markStudyDay } from "./lib/cloud-progress";
-import { noteLessonMiss } from "./lib/review-deck";
+import { noteLessonMiss } from "./lib/srs-due";
 import { AnswerPractice } from "./components/answer-practice";
 import { modelAnswersEn } from "./data/model-answers-en";
 import { celebrate, celebrateAt } from "./lib/confetti";
@@ -405,7 +407,6 @@ const WIDGETS: Record<Exclude<WidgetName, `sql-${string}`>, () => ReactNode> = {
   "lb-sim": () => <LbSimWidget />,
 };
 
-const lesson = currentLesson();
 const course = courseOf(lesson.slug);
 const program = programOfCourse(course.id);
 const programHref = `?khoa=${program.id}`;
@@ -476,7 +477,7 @@ function Prose({ lines }: { lines: string[] }) {
 /** Sidebar mark: a green check once every quiz of the lesson is answered, otherwise a small done/total count (hidden at 0). */
 function LessonDoneMark({ slug, current }: { slug: string; current?: Record<string, boolean> }) {
   const p = lessonProgress(slug);
-  const n = current ? progressUnits(lessons[slug].sections).filter((u) => current[u.id]).length : p.solved;
+  const n = current ? lessonIndex[slug].units.filter((id) => current[id]).length : p.solved;
   if (n === 0) return null;
   if (n >= p.total) return <i className="lesson-check" role="img" aria-label="Đã hoàn thành">✓</i>;
   return <small className="lesson-count">{n}/{p.total}</small>;

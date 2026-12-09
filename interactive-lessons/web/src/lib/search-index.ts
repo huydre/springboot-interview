@@ -1,4 +1,5 @@
-import { courses, lessons } from "../data/course";
+import { courses } from "../data/course";
+import { lessons } from "../data/lesson-content";
 import { sdProblems } from "../data/sd-problems";
 import { contentWords } from "./answer-match";
 

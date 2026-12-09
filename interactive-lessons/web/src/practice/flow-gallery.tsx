@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { FlowSim } from "../components/flow-sim";
-import { courses, lessons } from "../data/course";
+import { courses } from "../data/course";
+import { lessons } from "../data/lesson-content";
 import { FLOWS } from "../data/flows/registry";
 import type { Section } from "../data/types";
 

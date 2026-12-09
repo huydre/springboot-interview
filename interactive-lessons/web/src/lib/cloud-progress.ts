@@ -1,4 +1,4 @@
-import { lessons } from "../data/course";
+import { lessonIndex } from "../data/lesson-index";
 import { LAST_KEY, quizKey } from "../progress";
 import { supabase } from "./supabase";
 import { ownsActiveScope } from "./storage-scope";
@@ -52,7 +52,7 @@ export async function syncProgress(userId: string): Promise<boolean> {
 
   let changed = false;
   const upload: { user_id: string; lesson_slug: string; section_id: string; solved: boolean }[] = [];
-  for (const slug of Object.keys(lessons)) {
+  for (const slug of Object.keys(lessonIndex)) {
     const local = readLocal(slug);
     const merged: Saved = { ...local };
     for (const [sid, ok] of Object.entries(remote[slug] ?? {})) if (ok && !merged[sid]) { merged[sid] = true; changed = true; }
@@ -69,7 +69,7 @@ export async function syncProgress(userId: string): Promise<boolean> {
 
   const remoteLast = state?.last_lesson as string | undefined;
   const localLast = localStorage.getItem(LAST_KEY);
-  if (remoteLast && !localLast && lessons[remoteLast]) { localStorage.setItem(LAST_KEY, remoteLast); changed = true; }
+  if (remoteLast && !localLast && lessonIndex[remoteLast]) { localStorage.setItem(LAST_KEY, remoteLast); changed = true; }
   else if (localLast) await supabase.from("user_state").upsert({ user_id: userId, last_lesson: localLast, updated_at: new Date().toISOString() });
   return changed;
 }
