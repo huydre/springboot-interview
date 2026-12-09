@@ -471,6 +471,16 @@ GET /feed      -> lấy 300 người mình đang theo dõi
           },
         },
         {
+          id: "chat-fanout-flow",
+          title: "Mô phỏng: một tin nhắn đi qua nhiều chat server",
+          intro: [
+            "An và Bình có thể giữ WebSocket tới hai chat server khác nhau. Bấm từng bước để xem tin đi từ An tới Bình thế nào. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống: cùng một server, khác server mà không chuyển tiếp (Bình không thấy tin), chuyển qua Redis pub/sub, và Bình offline rồi kéo bù theo `seq`.",
+          ],
+          widget: "flow-websocket-fanout",
+          widgetTitle: "Luồng một tin nhắn chat từng bước",
+        },
+        {
           id: "chat-ordering",
           senior: true,
           title: "Chat: thứ tự tin nhắn và gửi lại an toàn",

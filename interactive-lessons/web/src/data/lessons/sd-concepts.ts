@@ -91,6 +91,16 @@ export const sdConcepts: Lesson = {
           },
         },
         {
+          id: "load-balancer-flow",
+          title: "Mô phỏng: request đi qua load balancer tới 3 instance",
+          intro: [
+            "Mô phỏng ở trên cho thấy con số; ở đây ta đi theo từng request. Bấm từng bước để xem load balancer chọn instance nào, và chuyện gì xảy ra khi một instance chậm, chết, hoặc đang giữ session trong RAM. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: round robin, một instance chậm (least connections), một instance chết (health check), session trong RAM với sticky session, và session trong Redis.",
+          ],
+          widget: "flow-load-balancer",
+          widgetTitle: "Load balancer từng bước",
+        },
+        {
           id: "scale-proxy",
           title: "Reverse proxy, load balancer, API gateway",
           intro: [
@@ -125,6 +135,16 @@ export const sdConcepts: Lesson = {
             answer: 1,
             explain: "Đường dẫn `/api/orders` nằm trong HTTP request. L4 chỉ thấy IP và port nên không phân biệt được hai API; phải là thứ đọc được HTTP như API gateway.",
           },
+        },
+        {
+          id: "api-gateway-flow",
+          title: "Mô phỏng: một request đi qua API gateway",
+          intro: [
+            "Câu hỏi hay gặp: \"gateway làm gì với request trước khi tới service?\". Bấm từng bước để xem request bị chặn hoặc được chuyển tiếp ở đâu. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: route theo đường dẫn, thiếu hoặc sai token (401), vượt rate limit (429), order-service treo (504 rồi 503), và fallback.",
+          ],
+          widget: "flow-api-gateway",
+          widgetTitle: "API gateway từng bước",
         },
         {
           id: "realtime",
@@ -430,6 +450,16 @@ GET /api/me           Cache-Control: private, no-store`,
         explain: "Lỡ tay `DELETE` trên primary thì replica cũng xoá theo sau vài mili giây. Backup là bản chụp ở một thời điểm, nên quay lại được lúc trước khi xoá. Cần cả hai.",
       },
       parts: [
+        {
+          id: "read-replica-flow",
+          title: "Mô phỏng: ghi vào primary, đọc từ replica",
+          intro: [
+            "Phần này vừa nói: ghi luôn vào primary, đọc được chia sang replica, và replica chép bất đồng bộ nên chậm hơn một chút. Bấm từng bước, ở bước có câu hỏi hãy tự trả lời trước khi xem.",
+            "Bốn tình huống trên cùng một sơ đồ: đọc từ replica, đọc ngay sau khi đặt hàng, cách chữa bằng đọc primary, và replica sập.",
+          ],
+          widget: "flow-read-replica",
+          widgetTitle: "Primary, replica và độ trễ sao chép từng bước",
+        },
         {
           id: "sharding",
           senior: true,

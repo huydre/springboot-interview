@@ -232,6 +232,18 @@ export const microservices: Lesson = {
         answer: 1,
         explain: "Mỗi bước đã commit ở database riêng, nên chỉ có thể bù bằng một transaction mới, theo thứ tự ngược lại. Đơn để CANCELLED, không xoá, để còn dấu vết.",
       },
+      parts: [
+        {
+          id: "cqrs-flow",
+          title: "Mô phỏng: CQRS, ghi một đường, đọc một đường",
+          intro: [
+            "CQRS tách hẳn hai phía: command ghi vào database của `order-service`, event đi qua Kafka tới projector, projector dựng read model `order_view` đã join sẵn, câu đọc chỉ chạm read model. Bấm từng bước, ở bước có câu hỏi hãy tự trả lời trước.",
+            "Bốn tình huống: ghi rồi đọc, đọc ngay sau khi ghi (thấy dữ liệu cũ), cách chữa bằng version, và phía query sập rồi bắt kịp từ Kafka.",
+          ],
+          widget: "flow-cqrs",
+          widgetTitle: "Luồng CQRS từng bước",
+        },
+      ],
     },
     {
       id: "config-security",

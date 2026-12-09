@@ -532,6 +532,16 @@ public void publishBatch() throws Exception {
           },
         },
         {
+          id: "cdc-flow",
+          title: "Mô phỏng: CDC với Debezium từng bước",
+          intro: [
+            "Bấm từng bước để xem một thay đổi đi từ WAL của PostgreSQL qua Debezium (Kafka Connect) lên Kafka rồi tới consumer. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống: bắt thay đổi bình thường, Debezium sập khiến slot giữ WAL, outbox qua CDC, connector restart sinh event trùng, và consumer idempotent.",
+          ],
+          widget: "flow-cdc",
+          widgetTitle: "CDC với Debezium từng bước",
+        },
+        {
           id: "inbox-consumer",
           title: "Consumer idempotent bằng inbox",
           intro: [

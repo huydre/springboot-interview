@@ -471,6 +471,16 @@ export const indexExplain: Lesson = {
       },
       parts: [
         {
+          id: "btree-index-flow",
+          title: "Mô phỏng: một câu query đi qua planner, B+Tree và heap",
+          intro: [
+            "Ôn lại cả bài bằng đường đi của một câu query trên bảng `orders` 1 triệu dòng: planner chọn plan, đi xuống root, branch, leaf rồi mới mở heap. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống: có index, không có index, biến đổi cột, thiếu cột đầu của composite index, và covering index.",
+          ],
+          widget: "flow-btree-index",
+          widgetTitle: "Đường đi của một câu query từng bước",
+        },
+        {
           id: "clustered-vs-heap",
           senior: true,
           title: "Clustered index (MySQL) và heap (PostgreSQL)",
