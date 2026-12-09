@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { courseOf, lessons } from "../data/course";
+import { courseOf } from "../data/course";
+import { lessonIndex } from "../data/lesson-index";
 import { programs, programById, programCourses, programOfCourse } from "../data/programs";
 import { LAST_KEY, checkpointHref, lessonProgress } from "../progress";
-import { dueCount } from "../lib/review-deck";
+import { dueCount } from "../lib/srs-due";
 import { useTheme } from "../use-theme";
 import { SearchButton } from "./command-search";
 import { ThemeToggle } from "./theme-toggle";
@@ -57,7 +58,7 @@ export function AppSidebar({ currentSlug, extra, mark, onNavigate }: SidebarProp
   const [theme, setTheme] = useTheme();
   const key = activeKey();
   const last = localStorage.getItem(LAST_KEY);
-  const lastLesson = last && lessons[last] ? lessons[last] : undefined;
+  const lastLesson = last && lessonIndex[last] ? { slug: last, ...lessonIndex[last] } : undefined;
   const program = currentSlug
     ? programOfCourse(courseOf(currentSlug).id)
     : programById(new URLSearchParams(location.search).get("khoa")) ?? programs.find((p) => p.status === "ready" && p.roadmap) ?? programs[0];
@@ -106,7 +107,7 @@ export function AppSidebar({ currentSlug, extra, mark, onNavigate }: SidebarProp
           <div className="side-tree">
             {programCourses(program).map((c, i) => {
               const slugs = c.lessons.map((l) => l.slug);
-              const ready = slugs.filter((s) => lessons[s]);
+              const ready = slugs.filter((s) => lessonIndex[s]);
               const done = courseDone(ready);
               return (
                 <details key={c.id} className="side-course" open={c.id === currentCourse}>
@@ -116,7 +117,7 @@ export function AppSidebar({ currentSlug, extra, mark, onNavigate }: SidebarProp
                     <small className={done && done === ready.length ? "side-done" : ""}>{done}/{ready.length}</small>
                   </summary>
                   <div className="side-lessons">
-                    {c.lessons.map((l) => lessons[l.slug] ? (
+                    {c.lessons.map((l) => lessonIndex[l.slug] ? (
                       <a key={l.slug} className={`side-lesson ${l.slug === currentSlug ? "on" : ""}`} href={`?bai=${l.slug}`} onClick={onNavigate}>
                         <span title={l.title}>{l.title}</span>{mark?.(l.slug)}
                       </a>
@@ -160,8 +161,17 @@ type ShellProps = SidebarProps & {
  * Page frame shared by every page: the sidebar (a drawer on narrow screens), a sticky top bar with the
  * menu button, breadcrumbs and account, the page itself, and an optional right column.
  */
+const SIDE_HIDDEN_KEY = "interviewlab.side.hidden";
+
 export function AppShell({ crumbs, toc, children, ...side }: ShellProps) {
   const [open, setOpen] = useState(false);
+  // Desktop only: the learner can fold the sidebar away to read wider; the choice is kept across pages.
+  const [hidden, setHidden] = useState(() => localStorage.getItem(SIDE_HIDDEN_KEY) === "1");
+  const toggleSide = () => {
+    if (matchMedia("(max-width: 900px)").matches) return setOpen(true);
+    localStorage.setItem(SIDE_HIDDEN_KEY, hidden ? "0" : "1");
+    setHidden(!hidden);
+  };
   const sideRef = useRef<HTMLElement>(null);
   // Bring the lesson being read into view inside the sidebar, without scrolling the page itself.
   useEffect(() => {
@@ -170,14 +180,18 @@ export function AppShell({ crumbs, toc, children, ...side }: ShellProps) {
     if (box && cur) box.scrollTop = cur.offsetTop - box.clientHeight / 2;
   }, []);
   return (
-    <div className={`shell ${toc ? "with-toc" : ""}`}>
+    <div className={`shell ${toc ? "with-toc" : ""} ${hidden ? "side-hidden" : ""}`}>
       <aside ref={sideRef} className={`shell-side ${open ? "open" : ""}`}>
         <AppSidebar {...side} onNavigate={() => setOpen(false)} />
       </aside>
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <main className="shell-main">
         <header className="topbar">
-          <button className="icon-btn menu" aria-label="Mở menu" onClick={() => setOpen(true)}>☰</button>
+          <button className="icon-btn menu" aria-label="Ẩn hoặc hiện thanh bên" title="Ẩn hoặc hiện thanh bên" onClick={toggleSide}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" />
+            </svg>
+          </button>
           <nav className="crumbs">{crumbs}</nav>
           <OnlineCount />
           <AccountButton />
