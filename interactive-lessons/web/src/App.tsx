@@ -21,6 +21,7 @@ import { RichText } from "./components/rich-text";
 import { SqlLab } from "./components/sql-lab";
 import { VideoClip } from "./components/video-clip";
 import { BankWidget } from "./widgets/bank-widget";
+import { Code } from "./components/code-block";
 import { FlowSim } from "./components/flow-sim";
 import { FLOWS } from "./data/flows/registry";
 import { InheritWidget } from "./widgets/inherit-widget";
@@ -452,7 +453,11 @@ function useActiveSection(ids: string[]) {
   return active;
 }
 
-/** Lesson prose: one paragraph per line; consecutive lines starting with "- " become one bullet list. */
+/**
+ * Lesson prose, one block per string: a paragraph; "- " lines (consecutive ones form one list); "### " a sub-heading;
+ * "> " an answer to say in an interview; a string starting with ``` a code block (first line names the language);
+ * a string starting with "|" a table (first row is the header, a |---| row is skipped).
+ */
 function Prose({ lines }: { lines: string[] }) {
   const blocks: (string | string[])[] = [];
   for (const l of lines) {
@@ -464,13 +469,30 @@ function Prose({ lines }: { lines: string[] }) {
   }
   return (
     <>
-      {blocks.map((b, i) =>
-        Array.isArray(b) ? (
-          <ul key={i} className="prose-list">{b.map((t) => <li key={t}><RichText text={t} /></li>)}</ul>
-        ) : (
-          <p key={i}><RichText text={b} /></p>
-        ),
-      )}
+      {blocks.map((b, i) => {
+        if (Array.isArray(b)) return <ul key={i} className="prose-list">{b.map((t) => <li key={t}><RichText text={t} /></li>)}</ul>;
+        if (b.startsWith("### ")) return <h4 key={i} className="prose-h"><RichText text={b.slice(4)} /></h4>;
+        if (b.startsWith("> ")) return <blockquote key={i} className="prose-say"><RichText text={b.slice(2)} /></blockquote>;
+        if (b.startsWith("```")) {
+          const [head, ...rest] = b.replace(/\n?```\s*$/, "").split("\n");
+          const lang = head.slice(3).trim();
+          return <Code key={i} lang={lang === "sql" ? "sql" : lang === "text" ? "plain" : "java"}>{rest.join("\n")}</Code>;
+        }
+        if (b.startsWith("|")) {
+          const rows = b.trim().split("\n").filter((r) => !/^\|[\s:|-]+\|$/.test(r.trim()))
+            .map((r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+          const [head, ...body] = rows;
+          return (
+            <div key={i} className="prose-table-wrap">
+              <table className="prose-table">
+                <thead><tr>{head.map((c, j) => <th key={j}><RichText text={c} /></th>)}</tr></thead>
+                <tbody>{body.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}><RichText text={c} /></td>)}</tr>)}</tbody>
+              </table>
+            </div>
+          );
+        }
+        return <p key={i}><RichText text={b} /></p>;
+      })}
     </>
   );
 }
