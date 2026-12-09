@@ -282,6 +282,16 @@ on StockReleased: order.cancel(reason)      state = CANCELLED`,
       },
       parts: [
         {
+          id: "saga-flow",
+          title: "Mô phỏng: saga đặt hàng từng bước",
+          intro: [
+            "Phỏng vấn hay bảo vẽ luồng saga lên bảng rồi hỏi tiếp \"bước sau lỗi thì sao\". Bấm từng bước để xem lệnh và trả lời đi qua orchestrator `OrderSaga`. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: đặt hàng thành công, hết hàng ở B2, thẻ bị từ chối ở B3, bước bù chạy hai lần, và bước bù idempotent.",
+          ],
+          widget: "flow-saga",
+          widgetTitle: "Saga orchestration từng bước",
+        },
+        {
           id: "compensation-pivot",
           senior: true,
           title: "Bước bù cũng có thể lỗi, và bước pivot",
@@ -432,6 +442,16 @@ kafka.send("order-events", String.valueOf(id), payload).get();`,
         explain: "Rollback thì dòng outbox cũng biến mất (không có event ma). Commit thì dòng còn đó tới khi relay đánh dấu, nên crash chỉ có thể sinh bản trùng, không làm mất.",
       },
       parts: [
+        {
+          id: "outbox-flow",
+          title: "Mô phỏng: dual write và outbox từng bước",
+          intro: [
+            "Bấm từng bước để xem đơn hàng và event đi qua order-service, PostgreSQL, relay và Kafka. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: dual write chết sau commit, send rồi rollback, outbox, relay chết trước khi đánh dấu, và consumer nhận bản trùng.",
+          ],
+          widget: "flow-outbox",
+          widgetTitle: "Dual write và outbox từng bước",
+        },
         {
           id: "outbox-relay",
           senior: true,

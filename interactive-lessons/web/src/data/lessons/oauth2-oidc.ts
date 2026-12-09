@@ -193,6 +193,18 @@ POST /token  code=abc&code_verifier=<verifier>   // server so lại`,
         answer: 0,
         explain: "Đổi code cần `code_verifier` mà chỉ client gốc biết, nên code bị chặn trở nên vô dụng.",
       },
+      parts: [
+        {
+          id: "oauth2-code-flow",
+          title: "Mô phỏng: Authorization Code + PKCE từng bước",
+          intro: [
+            "Phỏng vấn hay yêu cầu vẽ lại luồng đăng nhập. Bấm từng bước để xem trình duyệt, BFF `shop-web`, Keycloak và `orders-api` gửi gì cho nhau. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống: đăng nhập, access token hết hạn rồi refresh, token bị sửa hoặc sai `aud` (xem kỹ ở phần kiểm tra JWT), và code bị chặn khi không có và có PKCE.",
+          ],
+          widget: "flow-oauth2-code",
+          widgetTitle: "Authorization Code + PKCE từng bước",
+        },
+      ],
     },
     {
       id: "tokens",

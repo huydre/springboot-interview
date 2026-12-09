@@ -402,6 +402,16 @@ kafka-consumer-groups.sh ... --reset-offsets --to-earliest --execute
       },
       parts: [
         {
+          id: "consumer-group-flow",
+          title: "Mô phỏng: poll, xử lý, commit trong một consumer group",
+          intro: [
+            "Phỏng vấn hay hỏi: consumer chết giữa chừng thì message mất hay bị xử lý lại? Bấm từng bước để xem record đi từ producer tới partition, tới đúng một consumer trong group, rồi offset được commit. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống dùng chung một sơ đồ: bình thường, crash sau khi xử lý nhưng trước commit, commit trước khi xử lý, và thừa consumer so với partition.",
+          ],
+          widget: "flow-kafka-consumer-group",
+          widgetTitle: "Consumer group và commit offset từng bước",
+        },
+        {
           id: "manual-ack",
           title: "Không gọi ack.acknowledge() thì message có được giao lại không",
           intro: [
@@ -567,6 +577,16 @@ producer.commitTransaction();`,
         explain: "-1 là cách Kafka ghi giá trị all. Từ kafka-clients 3.0 đây là mặc định.",
       },
       parts: [
+        {
+          id: "acks-flow",
+          title: "Mô phỏng: acks, ISR và min.insync.replicas",
+          intro: [
+            "Câu hỏi quen thuộc: producer đã nhận ack thì message có chắc còn không? Bấm từng bước để xem một lần ghi đi qua leader và hai follower. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống trên topic replication factor 3, `min.insync.replicas=2`: `acks=all` bình thường, một follower tụt khỏi ISR, ISR còn dưới 2, và `acks=1` khi leader chết.",
+          ],
+          widget: "flow-kafka-acks",
+          widgetTitle: "Một lần ghi với acks=all và acks=1",
+        },
         {
           id: "async-send",
           title: "send() trả về ngay, chưa phải đã gửi xong",

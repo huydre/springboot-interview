@@ -263,6 +263,18 @@ void handle(String id) { if (!seen.add(id)) return; applyPayment(id); }`,
         answer: 0,
         explain: "Đã chạy: 4 lần nhận chỉ áp dụng 2 sự kiện duy nhất nhờ lưu `event id` đã xử lý.",
       },
+      parts: [
+        {
+          id: "payment-webhook-flow",
+          title: "Mô phỏng: cổng thanh toán báo kết quả cho shop",
+          intro: [
+            "Ghép chữ ký, chống trùng và trả `2xx` sau commit vào một luồng thật: cổng thanh toán gửi IPN về shop. Bấm từng bước, ở bước có câu hỏi hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: khách về trước IPN, tin URL trả về, IPN gửi trùng, IPN không tới và webhook giả.",
+          ],
+          widget: "flow-payment-webhook",
+          widgetTitle: "Luồng IPN thanh toán từng bước",
+        },
+      ],
     },
     {
       id: "openapi",

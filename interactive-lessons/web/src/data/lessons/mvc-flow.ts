@@ -106,6 +106,16 @@ export const mvcFlow: Lesson = {
       },
       parts: [
         {
+          id: "mvc-request-flow",
+          title: "Mô phỏng: một request đi qua từng thành phần",
+          intro: [
+            "Phỏng vấn hay yêu cầu kể lại đường đi của một request. Bấm từng bước để xem request chạm vào thành phần nào. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: lấy đơn 7, body sai trả 400, thiếu token bị Spring Security chặn với 401, exception không ai map, và `@RestControllerAdvice` map sang 404.",
+          ],
+          widget: "flow-mvc-request",
+          widgetTitle: "Request qua Spring MVC từng bước",
+        },
+        {
           id: "flow-async",
           senior: true,
           title: "Request bất đồng bộ: dọn ThreadLocal ở đâu",

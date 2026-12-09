@@ -540,6 +540,18 @@ GET /api/me           Cache-Control: private, no-store`,
         answer: 1,
         explain: "Thứ tự aspect mặc định của Resilience4j đặt Retry ở ngoài. Mỗi lần thử lại đi qua CircuitBreaker và được đếm, nên một request lỗi 3 lần tính là 3 lỗi và breaker mở nhanh hơn.",
       },
+      parts: [
+        {
+          id: "circuit-breaker-flow",
+          title: "Mô phỏng: payment chậm, timeout và circuit breaker",
+          intro: [
+            "Câu hỏi quen thuộc: \"bên payment chậm thì service của em ra sao?\". Bấm từng bước để xem thread, timeout và breaker phản ứng thế nào. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống dùng chung một sơ đồ, cùng con số ví dụ với bảng điều khiển ở trên: không timeout, timeout làm breaker mở, OPEN trả lời ngay bằng fallback, và HALF_OPEN thử lại rồi đóng.",
+          ],
+          widget: "flow-circuit-breaker",
+          widgetTitle: "Timeout và circuit breaker từng bước",
+        },
+      ],
     },
     {
       id: "saga-ops",

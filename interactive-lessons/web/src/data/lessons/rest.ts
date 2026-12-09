@@ -248,6 +248,16 @@ GET /api/jobs/42  -> 200 {"status":"SUCCEEDED","result":"/api/reports/42/file"}`
       },
       parts: [
         {
+          id: "idempotency-key-flow",
+          title: "Mô phỏng: retry POST thanh toán với Idempotency-Key",
+          intro: [
+            "Phỏng vấn hay hỏi \"timeout rồi retry thì có trừ tiền hai lần không\". Bấm từng bước để xem key đi qua server, DB và cổng thanh toán. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: lần đầu, không có key, retry cùng key, retry khi lần đầu còn chạy, và cùng key nhưng body khác.",
+          ],
+          widget: "flow-idempotency-key",
+          widgetTitle: "Luồng Idempotency-Key từng bước",
+        },
+        {
           id: "unknown-outcome",
           senior: true,
           title: "Chưa biết cổng đã trừ tiền chưa",

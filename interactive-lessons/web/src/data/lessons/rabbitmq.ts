@@ -551,6 +551,18 @@ UPDATE 0
         explain:
           "Đoạn delay chính là thời gian message nằm chờ ở retry queue tới khi hết TTL. Có consumer ở đó thì message bị lấy ngay và delay biến mất.",
       },
+      parts: [
+        {
+          id: "retry-dlq-flow",
+          title: "Mô phỏng: retry có delay, DLQ và poison message",
+          intro: [
+            "Người phỏng vấn hay hỏi: bài chấm lỗi thì retry thế nào, và message lỗi mãi thì đi đâu? Bấm từng bước để xem một bài nộp đi qua `judge.ex`, `judge.q`, retry queue và DLQ. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống dùng chung một sơ đồ: chấm thành công, lỗi tạm rồi retry có delay, hết 3 lượt thì vào DLQ, và vòng lặp vô tận khi nack `requeue=true`.",
+          ],
+          widget: "flow-rabbitmq-retry-dlq",
+          widgetTitle: "Retry bằng TTL và dead-letter từng bước",
+        },
+      ],
     },
     {
       id: "contest-design",

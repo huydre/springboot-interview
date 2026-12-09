@@ -141,6 +141,16 @@ EVAL "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]
       },
       parts: [
         {
+          id: "distributed-lock-flow",
+          title: "Mô phỏng: lấy khoá, mất khoá, và fencing token",
+          intro: [
+            "Phỏng vấn hay hỏi tiếp: \"nếu tiến trình treo quá TTL thì sao?\". Bấm từng bước để xem lệnh nào đi tới Redis, lệnh nào đi tới DB. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống dùng chung một sơ đồ: lấy và mở khoá đúng cách, GC treo quá TTL, mở khoá bằng `DEL` thẳng, và fencing token chặn lệnh ghi cũ.",
+          ],
+          widget: "flow-distributed-lock",
+          widgetTitle: "Khoá phân tán từng bước",
+        },
+        {
           id: "redisson-rlock",
           senior: true,
           title: "Redisson RLock: flash sale 10 món, 100 người mua",
@@ -384,6 +394,18 @@ else: từ chối`,
         answer: 0,
         explain: "Mỗi yêu cầu có mốc thời gian riêng nên cửa sổ trượt chính xác, nhưng tốn bộ nhớ theo số yêu cầu.",
       },
+      parts: [
+        {
+          id: "rate-limit-flow",
+          title: "Mô phỏng: một yêu cầu đi qua bộ đếm rate limit",
+          intro: [
+            "Bấm từng bước để xem mỗi instance hỏi Redis những gì trước khi cho yêu cầu qua. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Bốn tình huống dùng chung một sơ đồ: yêu cầu được qua, vượt giới hạn nhận `429`, hai instance cùng đếm rồi cùng thêm, và cách gộp vào Lua.",
+          ],
+          widget: "flow-rate-limit",
+          widgetTitle: "Rate limit từng bước",
+        },
+      ],
     },
     {
       id: "atomic",

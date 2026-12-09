@@ -162,6 +162,18 @@ public void place(Order order) {
         answer: 1,
         explain: "Đã chạy: log Participating in existing transaction, không mở transaction mới. Chi tiết ở bài Propagation.",
       },
+      parts: [
+        {
+          id: "tx-proxy-flow",
+          title: "Mô phỏng: lời gọi đi qua proxy transaction",
+          intro: [
+            "Phỏng vấn hay hỏi \"`@Transactional` chạy thế nào\" rồi hỏi tiếp các bẫy. Bấm từng bước để xem lời gọi đi qua proxy, `TransactionInterceptor`, method thật và DB. Ở bước có câu hỏi, hãy tự trả lời trước khi xem.",
+            "Năm tình huống dùng chung một sơ đồ: commit, `RuntimeException` rollback, checked exception vẫn commit, sửa bằng `rollbackFor`, và `this.method()` bỏ qua proxy.",
+          ],
+          widget: "flow-tx-proxy",
+          widgetTitle: "Proxy transaction từng bước",
+        },
+      ],
     },
     {
       id: "manager",
