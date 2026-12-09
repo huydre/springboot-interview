@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./styles/duo-theme.css";
+import "./styles/reading.css";
 import { Overlays } from "./components/overlays";
 import { initSegIndicators } from "./lib/seg-indicator";
 

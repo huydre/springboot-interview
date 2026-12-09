@@ -21,7 +21,7 @@ import { RichText } from "./components/rich-text";
 import { SqlLab } from "./components/sql-lab";
 import { VideoClip } from "./components/video-clip";
 import { BankWidget } from "./widgets/bank-widget";
-import { Code } from "./components/code-block";
+import { CodeCard } from "./components/code-block";
 import { FlowSim } from "./components/flow-sim";
 import { FLOWS } from "./data/flows/registry";
 import { InheritWidget } from "./widgets/inherit-widget";
@@ -476,7 +476,7 @@ function Prose({ lines }: { lines: string[] }) {
         if (b.startsWith("```")) {
           const [head, ...rest] = b.replace(/\n?```\s*$/, "").split("\n");
           const lang = head.slice(3).trim();
-          return <Code key={i} lang={lang === "sql" ? "sql" : lang === "text" ? "plain" : "java"}>{rest.join("\n")}</Code>;
+          return <CodeCard key={i} lang={lang === "sql" ? "sql" : lang === "text" ? "plain" : "java"} code={rest.join("\n")} />;
         }
         if (b.startsWith("|")) {
           const rows = b.trim().split("\n").filter((r) => !/^\|[\s:|-]+\|$/.test(r.trim()))
