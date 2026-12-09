@@ -11,6 +11,7 @@ import { Quiz } from "./components/quiz";
 import { Comments } from "./components/comments";
 import { SectionNote } from "./components/section-note";
 import { pushSection, pushLastLesson, markStudyDay } from "./lib/cloud-progress";
+import { track } from "./lib/analytics";
 import { noteLessonMiss } from "./lib/srs-due";
 import { AnswerPractice } from "./components/answer-practice";
 import { modelAnswersEn } from "./data/model-answers-en";
@@ -504,11 +505,13 @@ export default function App() {
     setSolved(next);
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
     void markStudyDay();
+    track("quiz", { lesson: lesson.slug, section: id, ok });
     if (!ok) { noteLessonMiss(`${lesson.slug}:${id}`); return; }
     void pushSection(lesson.slug, id, true);
     const done = (m: Record<string, boolean>) => units.every((x) => m[x.id]);
     if (done(next) && !done(solved)) {
       celebrate("big");
+      track("lesson-complete", { lesson: lesson.slug });
       toast.success("Hoàn thành bài học!", `Bạn đã trả lời đúng cả ${units.length} phần của bài này.`);
     } else if (!solved[id]) {
       celebrateAt(document.getElementById(id)?.querySelector(".quiz") ?? null);

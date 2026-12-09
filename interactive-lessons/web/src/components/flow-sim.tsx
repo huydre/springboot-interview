@@ -1,4 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
+import { track } from "../lib/analytics";
 import { flowReviewId, noteLessonMiss } from "../lib/srs-due";
 import { FlowOrder } from "./flow-order";
 import { RichText } from "./rich-text";
@@ -164,7 +165,7 @@ export function FlowSim({ flow, name }: { flow: Flow; name?: string }) {
         {flow.scenarios.map((s) => <button key={s.id} className={s.id === sid ? "on" : ""} onClick={() => reset(s.id)}>{s.name}</button>)}
       </div>
       {mode === "order" ? (
-        <FlowOrder key={sid} flow={flow} scenarioId={sid} onResult={(ok) => { if (!ok && name) noteLessonMiss(flowReviewId(name, sid)); }} />
+        <FlowOrder key={sid} flow={flow} scenarioId={sid} onResult={(ok) => { track("flow-order", { flow: name ?? "", scenario: sid, ok }); if (!ok && name) noteLessonMiss(flowReviewId(name, sid)); }} />
       ) : (<>
       <p className="muted flow-intro"><RichText text={sc.intro} /></p>
 
