@@ -1,12 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { courseHome, courseOf, currentLesson, lessons } from "./data/course";
 import { Flashcards } from "./components/flashcards";
-import { nextLesson, programOfCourse, programs } from "./data/programs";
+import { nextLesson, programOfCourse } from "./data/programs";
 import { LAST_KEY, allUnits, lessonProgress, progressUnits, quizKey } from "./progress";
-import { useTheme } from "./use-theme";
-import { ThemeToggle } from "./components/theme-toggle";
-import { OnlineCount } from "./components/online-count";
-import { AccountButton } from "./components/account-button";
+import { AppShell } from "./components/app-shell";
 import type { Section, WidgetName } from "./data/types";
 import { Quiz } from "./components/quiz";
 import { Comments } from "./components/comments";
@@ -14,12 +11,9 @@ import { SectionNote } from "./components/section-note";
 import { pushSection, pushLastLesson, markStudyDay } from "./lib/cloud-progress";
 import { noteLessonMiss } from "./lib/review-deck";
 import { AnswerPractice } from "./components/answer-practice";
-import { SearchButton } from "./components/command-search";
 import { modelAnswersEn } from "./data/model-answers-en";
 import { celebrate, celebrateAt } from "./lib/confetti";
 import { toast } from "./lib/toast";
-import { ProgressRing } from "./components/ui/progress-ring";
-import { NumberTicker } from "./components/ui/number-ticker";
 import { RichText } from "./components/rich-text";
 import { SqlLab } from "./components/sql-lab";
 import { VideoClip } from "./components/video-clip";
@@ -496,8 +490,6 @@ function SeniorTag() {
 const hasSenior = (s: Section) => !!s.senior || !!s.parts?.some((p) => p.senior);
 
 export default function App() {
-  const [theme, setTheme] = useTheme();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [solved, setSolved] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}"));
   const active = useActiveSection(tocIds);
   // Sections render after mount, so the browser's own jump to #unitId (from "Học tiếp" or a review link) fires too early.
@@ -572,46 +564,23 @@ export default function App() {
   };
 
   return (
-    <div className="layout">
-      <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
-        <a className="logo" href={location.pathname}>Interview<b>Lab</b></a>
-        <a className="back-roadmap" href={programHref}>
-          <span aria-hidden="true">←</span> {programs.length > 1 ? program.title : "Lộ trình học"}
-        </a>
-        <h2>{course.title}</h2>
-        <div className="progress-card ring-card">
-          <ProgressRing value={solvedCount / units.length} size={58} stroke={7} tone={solvedCount === units.length ? "var(--green)" : "var(--accent)"} label={`Đã đúng ${solvedCount} trên ${units.length} quiz`}>
-            <b>{Math.round((solvedCount / units.length) * 100)}%</b>
-          </ProgressRing>
-          <div>
-            <span>Tiến độ quiz</span>
-            <strong><NumberTicker value={solvedCount} />/{units.length} phần</strong>
-          </div>
-        </div>
-        <nav>
-          {course.lessons.map((l) => (
-            <a key={l.slug} className={`lesson-link ${l.slug === lesson.slug ? "active" : ""} ${lessons[l.slug] ? "" : "locked"}`} href={lessons[l.slug] ? `?bai=${l.slug}` : undefined} onClick={() => setMenuOpen(false)}>
-              <span>{l.title}</span>
-              {!lessons[l.slug] && <small>sắp có</small>}
-              {lessons[l.slug] && <LessonDoneMark slug={l.slug} current={l.slug === lesson.slug ? solved : undefined} />}
+    <AppShell
+      currentSlug={lesson.slug}
+      mark={(slug) => <LessonDoneMark slug={slug} current={slug === lesson.slug ? solved : undefined} />}
+      crumbs={<><a className="crumb-program" href={programHref}>{program.title}</a><i className="crumb-sep crumb-program">›</i><a href={courseHome(course)}>{course.crumb}</a><i className="crumb-sep">›</i><b>{lesson.crumb}</b><span className={`crumb-progress ${solvedCount === units.length ? "done" : ""}`} title="Số quiz đã trả lời đúng trong bài này"><i style={{ width: `${(solvedCount / Math.max(units.length, 1)) * 100}%` }} />{solvedCount}/{units.length} quiz</span></>}
+      toc={
+        <nav className="toc" aria-label="Mục lục">
+          <b className="toc-title">Trong bài này</b>
+          {tocIds.map((id, i) => (
+            <a key={id} href={`#${id}`} className={active === id ? "on" : ""} title={i === 0 ? "Tổng quan" : sections[i - 1].title}>
+              <i />
+              <span>{i === 0 ? "Tổng quan" : sections[i - 1].title.replace(/^Phần \d+:\s*/, "")}{i > 0 && solved[id] ? " ✓" : ""}</span>
+              {i > 0 && hasSenior(sections[i - 1]) && <b className="toc-senior" title="Có phần hay hỏi ở vòng senior">S</b>}
             </a>
           ))}
         </nav>
-      </aside>
-      {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
-
-      <main>
-        <header className="topbar">
-          <button className="icon-btn menu" aria-label="Mở menu bài học" onClick={() => setMenuOpen(true)}>☰</button>
-          <nav className="crumbs">
-            <a className="crumb-program" href={programHref}>{program.title}</a><i className="crumb-sep crumb-program">›</i><a href={courseHome(course)}>{course.crumb}</a><i className="crumb-sep">›</i><b>{lesson.crumb}</b>
-          </nav>
-          <OnlineCount />
-          <SearchButton />
-          <ThemeToggle theme={theme} setTheme={setTheme} />
-          <AccountButton />
-        </header>
-
+      }
+    >
         <article>
           <section id="overview">
             <h1>{lesson.title}</h1>
@@ -691,17 +660,6 @@ export default function App() {
             {next ? <a className="next-lesson" href={`?bai=${next.slug}`}>Bài tiếp theo: {next.title} →</a> : <a className="next-lesson" href={programHref}>Về lộ trình {program.title} →</a>}
           </footer>
         </article>
-      </main>
-
-      <nav className="toc" aria-label="Mục lục">
-        {tocIds.map((id, i) => (
-          <a key={id} href={`#${id}`} className={active === id ? "on" : ""} title={i === 0 ? "Tổng quan" : sections[i - 1].title}>
-            <i />
-            <span>{i === 0 ? "Tổng quan" : `Phần ${i}`}{i > 0 && solved[id] ? " ✓" : ""}</span>
-            {i > 0 && hasSenior(sections[i - 1]) && <b className="toc-senior" title="Có phần hay hỏi ở vòng senior">S</b>}
-          </a>
-        ))}
-      </nav>
-    </div>
+    </AppShell>
   );
 }

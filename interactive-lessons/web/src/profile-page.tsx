@@ -1,9 +1,6 @@
+import { AppShell } from "./components/app-shell";
 import { useEffect } from "react";
 import "./styles/profile.css";
-import { useTheme } from "./use-theme";
-import { ThemeToggle } from "./components/theme-toggle";
-import { SearchButton } from "./components/command-search";
-import { AccountButton } from "./components/account-button";
 import { StreakTile } from "./components/streak-tile";
 import { OverallTile, PracticeTile } from "./catalog-page";
 import { programById, programCourses } from "./data/programs";
@@ -122,16 +119,10 @@ function MockHistory() {
 
 /** "Hồ sơ học tập": every progress chart in one place. All numbers come from this browser (synced when signed in). */
 export default function ProfilePage() {
-  const [theme, setTheme] = useTheme();
   useEffect(() => { document.title = "Hồ sơ học tập · InterviewLab"; }, []);
   return (
+    <AppShell crumbs={<><b>Hồ sơ học tập</b></>}>
     <div className="rm-page pf-page">
-      <header className="rm-top">
-        <a className="logo" href={location.pathname}>Interview<b>Lab</b></a>
-        <SearchButton />
-        <ThemeToggle theme={theme} setTheme={setTheme} />
-        <AccountButton />
-      </header>
       <section className="rm-hero">
         <a className="rm-back" href={location.pathname}><span aria-hidden="true">←</span> Trang chủ</a>
         <h1>Hồ sơ học tập</h1>
@@ -149,5 +140,6 @@ export default function ProfilePage() {
         <MockHistory />
       </div>
     </div>
+    </AppShell>
   );
 }

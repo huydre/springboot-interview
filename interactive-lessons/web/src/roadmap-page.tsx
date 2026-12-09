@@ -1,14 +1,10 @@
+import { AppShell } from "./components/app-shell";
 import { useEffect } from "react";
 import "./styles/practice.css";
 import { courses, lessons, type Course } from "./data/course";
 import { programById, programCourses, programs, type Paths, type Program } from "./data/programs";
 import { LAST_KEY, checkpointHref, lessonProgress, type LessonProgress } from "./progress";
-import { useTheme } from "./use-theme";
-import { ThemeToggle } from "./components/theme-toggle";
-import { SearchButton } from "./components/command-search";
-import { OnlineCount } from "./components/online-count";
 import { NumberTicker } from "./components/ui/number-ticker";
-import { AccountButton } from "./components/account-button";
 
 const courseById = (id: string) => courses.find((c) => c.id === id) as Course;
 const sum = (ps: LessonProgress[], k: "solved" | "total") => ps.reduce((n, p) => n + p[k], 0);
@@ -102,7 +98,6 @@ export default function RoadmapPage() {
 
 function Roadmap({ program }: { program: Program }) {
   const rm = program.roadmap!;
-  const [theme, setTheme] = useTheme();
   const mine = programCourses(program);
   const mySlugs = new Set(mine.flatMap((c) => c.lessons.map((l) => l.slug)));
   const all = mine.flatMap((c) => c.lessons.map((l) => lessonProgress(l.slug)));
@@ -118,14 +113,8 @@ function Roadmap({ program }: { program: Program }) {
   useEffect(() => { document.title = `${rm.title} · InterviewLab`; }, [rm.title]);
 
   return (
+    <AppShell crumbs={<><a href={location.pathname}>Trang chủ</a><i className="crumb-sep">›</i><b>{program.title}</b></>}>
     <div className="rm-page">
-      <header className="rm-top">
-        <a className="logo" href={location.pathname}>Interview<b>Lab</b></a>
-        <OnlineCount />
-        <SearchButton />
-        <ThemeToggle theme={theme} setTheme={setTheme} />
-        <AccountButton />
-      </header>
 
       <section className="rm-hero">
         {programs.length > 1 && <a className="rm-back" href={location.pathname}><span aria-hidden="true">←</span> Tất cả khoá học</a>}
@@ -226,5 +215,6 @@ function Roadmap({ program }: { program: Program }) {
         </section>
       )}
     </div>
+    </AppShell>
   );
 }

@@ -1,9 +1,6 @@
+import { AppShell } from "./components/app-shell";
 import { useEffect } from "react";
 import "./styles/practice.css";
-import { useTheme } from "./use-theme";
-import { ThemeToggle } from "./components/theme-toggle";
-import { SearchButton } from "./components/command-search";
-import { AccountButton } from "./components/account-button";
 import { StreakTile } from "./components/streak-tile";
 import { DAILY_SIZE, dueCount, todayDeck } from "./lib/review-deck";
 import { ReviewSession } from "./practice/review-session";
@@ -43,7 +40,6 @@ function Hub() {
 
 /** The practice area: a hub of modes, each mode on its own URL so the browser back button works. */
 export default function PracticePage() {
-  const [theme, setTheme] = useTheme();
   const mode = new URLSearchParams(location.search).get("luyen") as Mode | "";
   const m = mode && mode in MODES ? MODES[mode as Mode] : null;
   const title = m?.title ?? "Luyện tập";
@@ -51,22 +47,14 @@ export default function PracticePage() {
   const View = m?.view;
 
   return (
+    <AppShell crumbs={<>{m ? <><a href="?luyen">Luyện tập</a><i className="crumb-sep">›</i><b>{m.title}</b></> : <b>Luyện tập</b>}</>}>
     <div className="rm-page pr-page">
-      <header className="rm-top">
-        <a className="logo" href={location.pathname}>Interview<b>Lab</b></a>
-        <SearchButton />
-        <ThemeToggle theme={theme} setTheme={setTheme} />
-        <AccountButton />
-      </header>
       <section className="rm-hero pr-hero">
-        <nav className="pr-crumbs">
-          <a href="?khoa=java-interview">Java Interview</a> <span aria-hidden="true">›</span> {m ? <a href="?luyen">Luyện tập</a> : <b>Luyện tập</b>}
-          {m && <> <span aria-hidden="true">›</span> <b>{m.title}</b></>}
-        </nav>
         <h1>{title}</h1>
         <p className="lead">{m ? m.blurb : "Học xong phải nói ra được. Năm cách luyện, tất cả tính vào chuỗi ngày học."}</p>
       </section>
       <main className="pr-main">{View ? <View /> : <Hub />}</main>
     </div>
+    </AppShell>
   );
 }

@@ -1,14 +1,10 @@
+import { AppShell } from "./components/app-shell";
 import { lessons } from "./data/course";
 import { programCourses, programOfCourse, programs, type Program } from "./data/programs";
 import { LAST_KEY, checkpointHref, lessonProgress } from "./progress";
 import { courseOf } from "./data/course";
-import { useTheme } from "./use-theme";
-import { ThemeToggle } from "./components/theme-toggle";
-import { SearchButton } from "./components/command-search";
-import { OnlineCount } from "./components/online-count";
 import { ProgressRing } from "./components/ui/progress-ring";
 import { NumberTicker } from "./components/ui/number-ticker";
-import { AccountButton } from "./components/account-button";
 import { dueCount, todayDeck } from "./lib/review-deck";
 
 /** Lesson progress summed over every lesson of a program. */
@@ -136,20 +132,12 @@ export function OverallTile() {
 document.title = "Chọn khoá học · InterviewLab";
 
 export default function CatalogPage() {
-  const [theme, setTheme] = useTheme();
   const last = localStorage.getItem(LAST_KEY);
   const lastLesson = last ? lessons[last] : undefined;
   const lastProgram = lastLesson ? programOfCourse(courseOf(lastLesson.slug).id) : undefined;
   return (
+    <AppShell crumbs={<><b>Trang chủ</b></>}>
     <div className="rm-page">
-      <header className="rm-top">
-        <a className="logo" href={location.pathname}>Interview<b>Lab</b></a>
-        <OnlineCount />
-        <SearchButton />
-        <a className="profile-link" href="?ho-so" aria-label="Hồ sơ học tập"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg><span>Hồ sơ học tập</span></a>
-        <ThemeToggle theme={theme} setTheme={setTheme} />
-        <AccountButton />
-      </header>
 
       <section className="rm-hero home-hero">
         <p className="rm-kicker">InterviewLab</p>
@@ -165,5 +153,6 @@ export default function CatalogPage() {
         {programs.slice(1).map((p) => <ProgramCard key={p.id} p={p} className="b-wide" />)}
       </div>
     </div>
+    </AppShell>
   );
 }
