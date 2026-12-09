@@ -1,4 +1,3 @@
-import { flowReviewId } from "../components/flow-sim";
 import { courses } from "../data/course";
 import { FLOWS } from "../data/flows/registry";
 import { lessons } from "../data/lesson-content";
@@ -6,6 +5,7 @@ import { programById } from "../data/programs";
 import type { Lesson, QuizQuestion } from "../data/types";
 import { weeklyCards } from "../data/weekly-quiz-cards";
 import { progressUnits } from "../progress";
+import { flowReviewId } from "./srs-due";
 
 /** One practice item drawn from the lessons: a section quiz (graded automatically) or a flashcard (answered in words, graded by the learner). */
 export type PoolItem = {

@@ -52,3 +52,6 @@ export function noteLessonMiss(id: string) {
   srs[id] = { box: 0, due: today, misses: (srs[id]?.misses ?? 0) + 1 };
   localStorage.setItem(SRS_KEY, JSON.stringify(srs));
 }
+
+/** Spaced-review id of "rebuild the order of this scenario"; the lesson index lists the same ids. */
+export const flowReviewId = (name: string, scenarioId: string) => `flow:${name}:${scenarioId}`;

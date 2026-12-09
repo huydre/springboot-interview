@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { noteLessonMiss } from "../lib/srs-due";
+import { flowReviewId, noteLessonMiss } from "../lib/srs-due";
 import { FlowOrder } from "./flow-order";
 import { RichText } from "./rich-text";
 import { BRAND_ICONS, type BrandIcon } from "./brand-icons";
@@ -298,6 +298,3 @@ export function FlowSim({ flow, name }: { flow: Flow; name?: string }) {
     </div>
   );
 }
-
-/** Spaced-review id of "rebuild the order of this scenario"; the lesson index lists the same ids. */
-export const flowReviewId = (name: string, scenarioId: string) => `flow:${name}:${scenarioId}`;
